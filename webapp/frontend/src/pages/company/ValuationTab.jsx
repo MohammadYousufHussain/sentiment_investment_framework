@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useOutletContext } from 'react-router-dom'
+import { useCompany } from './CompanyContext'
 import { getCompanyHistoricalFactors, getCompanyValuation } from '../../lib/api'
 import ProfitabilityTrendChart, { METRICS, formatPct } from '../../components/ProfitabilityTrendChart'
 import HistoricalFactorScorecard from '../../components/HistoricalFactorScorecard'
@@ -14,7 +14,7 @@ function formatPeriodLabel(fiscalDate, period) {
 }
 
 export default function ValuationTab() {
-  const { ticker } = useOutletContext()
+  const { ticker } = useCompany()
   const [period, setPeriod] = useState('annual')
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)

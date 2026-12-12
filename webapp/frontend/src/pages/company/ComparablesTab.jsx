@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState } from 'react'
-import { Link, useOutletContext } from 'react-router-dom'
+import { Link } from 'react-router-dom'
+import { useCompany } from './CompanyContext'
 import { getCompanyHistoricalFactors, getCompanyPeers, getCompanySignals, getComparablesRationale } from '../../lib/api'
 import {
   computeIntegratedScore, normalCdf, sentimentLevelToScore, zTone, shareOfTotal, TONE_TEXT,
@@ -120,7 +121,7 @@ function PeerInput({ value, placeholder, onCommit }) {
 }
 
 export default function ComparablesTab() {
-  const { ticker, detail } = useOutletContext()
+  const { ticker, detail } = useCompany()
 
   const [peersInfo, setPeersInfo] = useState(null)
   const [peersLoading, setPeersLoading] = useState(true)
@@ -335,7 +336,7 @@ export default function ComparablesTab() {
                     <th className="text-left text-[10px] uppercase tracking-wide text-ink-muted font-medium pb-2 pr-3 w-24">Factor</th>
                     {columns.map((t) => (
                       <th key={t} className="text-center pb-2 px-1 min-w-[100px]">
-                        <Link to={`/companies/${t}/scoring`} className="text-[12px] font-semibold text-ink hover:text-series-1 font-mono">
+                        <Link to={`/c/${t}/scoring`} className="text-[12px] font-semibold text-ink hover:text-series-1 font-mono">
                           {t}
                         </Link>
                         <p className="text-[9px] text-ink-muted truncate max-w-[110px] mx-auto">{nameFor(t) ?? ' '}</p>

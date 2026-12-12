@@ -113,3 +113,34 @@ CREATE TABLE IF NOT EXISTS article_sentiment_runs (
     article_id   INTEGER PRIMARY KEY REFERENCES articles(id),
     processed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
+
+-- Pre-generated company brief (thesis + bull/base/bear cases), persisted so
+-- the page loads instantly and survives redeploys instead of living in an
+-- in-memory TTL cache. One row per ticker, overwritten on each refresh.
+CREATE TABLE IF NOT EXISTS company_briefs (
+    ticker       TEXT PRIMARY KEY,
+    payload      TEXT NOT NULL,   -- JSON: the stock pitch incl. cases/sentiment/peers
+    generated_at TEXT NOT NULL
+);
+
+-- Read-only API tokens for agents/scripts. Only a sha256 of the token is
+-- stored (tokens are 256-bit random, so an unsalted hash is sufficient); the
+-- raw value is shown once at creation.
+CREATE TABLE IF NOT EXISTS api_tokens (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id      INTEGER NOT NULL REFERENCES users(id),
+    name         TEXT NOT NULL,
+    token_hash   TEXT NOT NULL UNIQUE,
+    prefix       TEXT NOT NULL,
+    created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    last_used_at TEXT,
+    revoked_at   TEXT
+);
+
+-- Canonical display name for each tracked ticker, written when Stage B is
+-- started (the old source was NER's article_entities, which companies added
+-- directly by ticker never have).
+CREATE TABLE IF NOT EXISTS tracked_companies (
+    ticker       TEXT PRIMARY KEY,
+    company_name TEXT NOT NULL
+);

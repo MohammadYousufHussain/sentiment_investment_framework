@@ -13,8 +13,11 @@ If you're actively changing the frontend, run the Vite dev server instead
 (cd webapp/frontend && npm run dev) -- it proxies /api to this Flask process
 (see frontend/vite.config.js) and gives you hot reload.
 """
+import hashlib
 import json
 import os
+import re
+import secrets
 import sys
 import threading
 from datetime import datetime, timedelta, timezone
@@ -25,7 +28,8 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from flask import Flask, Response, jsonify, request, send_from_directory, session, stream_with_context
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from src.db.database import Database
+from src import brief as brief_mod
+from src.db.database import Database, utcnow_iso
 from src.ingestion.pipeline import STAGE_A_SOURCES, run_stage_a_iter, run_stage_b_iter
 from src.ner.pipeline import run_entity_extraction
 
@@ -61,6 +65,9 @@ def _run_stage_b_background(items):
     parallel, so concurrent tickers don't contend for the same rate-limited
     API keys (Alpha Vantage, Benzinga) at once."""
     for ticker, company_name in items:
+        with db.connect() as conn:
+            conn.execute("INSERT OR REPLACE INTO tracked_companies (ticker, company_name) VALUES (?, ?)",
+                         (ticker, company_name))
         with _stage_b_lock:
             _stage_b_jobs[ticker] = {
                 "company_name": company_name, "status": "running",
@@ -74,6 +81,12 @@ def _run_stage_b_background(items):
                     _stage_b_jobs[ticker]["sources"][source] = result
             with _stage_b_lock:
                 _stage_b_jobs[ticker]["status"] = "done"
+                total_new = sum((r.get("new") or 0) for r in _stage_b_jobs[ticker]["sources"].values())
+            # Regenerate the persisted brief in the background -- but only if
+            # something actually changed (or none exists yet), so a fetch that
+            # finds nothing new doesn't burn LLM calls.
+            if total_new > 0 or not brief_mod._load_stored(db, ticker)[0]:
+                brief_mod.start_refresh(ticker, company_name, db)
         except Exception as exc:
             with _stage_b_lock:
                 _stage_b_jobs[ticker]["status"] = "error"
@@ -140,6 +153,9 @@ def get_sentiment_analyzers():
 
 
 def _lookup_company_name(conn, ticker):
+    row = conn.execute("SELECT company_name FROM tracked_companies WHERE ticker = ?", (ticker,)).fetchone()
+    if row:
+        return row["company_name"]
     row = conn.execute("SELECT company_name FROM article_entities WHERE ticker = ? LIMIT 1", (ticker,)).fetchone()
     return row["company_name"] if row else ticker
 
@@ -185,13 +201,38 @@ def _public_user(row):
     return {"id": row["id"], "email": row["email"], "name": row["name"]}
 
 
+# Read-only API tokens (for agents/scripts) may call only these GET routes --
+# an allowlist rather than "any GET", since some GETs (e.g. /sentiment) kick
+# off LLM work, and tokens must never trigger writes or refreshes.
+_TOKEN_ALLOWED = re.compile(r"^/api/companies(/[A-Za-z0-9.\-]+/brief)?$")
+
+
+def _token_user_id():
+    header = request.headers.get("Authorization", "")
+    if not header.startswith("Bearer "):
+        return None
+    digest = hashlib.sha256(header[7:].strip().encode()).hexdigest()
+    with db.connect() as conn:
+        row = conn.execute(
+            "SELECT id, user_id FROM api_tokens WHERE token_hash = ? AND revoked_at IS NULL", (digest,)
+        ).fetchone()
+        if row is None:
+            return None
+        conn.execute("UPDATE api_tokens SET last_used_at = ? WHERE id = ?", (utcnow_iso(), row["id"]))
+    return row["user_id"]
+
+
 @app.before_request
 def require_login_for_api():
     if not request.path.startswith("/api/") or request.path.startswith("/api/auth/"):
         return None
-    if "user_id" not in session:
-        return jsonify({"error": "auth_required"}), 401
-    return None
+    if "user_id" in session:
+        return None
+    if request.headers.get("Authorization"):
+        if request.method == "GET" and _TOKEN_ALLOWED.match(request.path) and _token_user_id() is not None:
+            return None
+        return jsonify({"error": "invalid_or_unauthorized_token"}), 401
+    return jsonify({"error": "auth_required"}), 401
 
 
 @app.route("/api/auth/signup", methods=["POST"])
@@ -351,9 +392,7 @@ def api_companies():
         companies = []
         for r in rows:
             ticker = r["ticker"]
-            name_row = conn.execute(
-                "SELECT company_name FROM article_entities WHERE ticker = ? LIMIT 1", (ticker,)
-            ).fetchone()
+            company_name = _lookup_company_name(conn, ticker)
             themes = [t["query_context"] for t in conn.execute("""
                 SELECT DISTINCT a.query_context FROM article_entities ae
                 JOIN articles a ON a.id = ae.article_id
@@ -361,13 +400,18 @@ def api_companies():
             """, (ticker,))]
             companies.append({
                 "ticker": ticker,
-                "company_name": name_row["company_name"] if name_row else ticker,
+                "company_name": company_name,
                 "article_count": r["article_count"],
                 "earliest": r["earliest"],
                 "latest": r["latest"],
                 "themes": themes,
             })
 
+    for c in companies:
+        try:
+            c.update(brief_mod.watchlist_summary(db, c["ticker"]))
+        except Exception:
+            pass
     return jsonify({"companies": companies})
 
 
@@ -533,6 +577,69 @@ def api_investment_thesis(ticker):
     except Exception as exc:
         return jsonify({"error": str(exc)}), 502
     return jsonify(result)
+
+
+@app.route("/api/companies/<ticker>/brief")
+def api_company_brief(ticker):
+    """One call: persisted thesis + cases + live headlines/sentiment. Never
+    blocks on the LLM -- starts background generation if no brief exists yet
+    and reports status ("ready" | "generating" | "error" | "none")."""
+    ticker = ticker.upper()
+    with db.connect() as conn:
+        company_name = _lookup_company_name(conn, ticker)
+    return jsonify(brief_mod.get_brief(ticker, company_name, db))
+
+
+@app.route("/api/companies/<ticker>/brief/refresh", methods=["POST"])
+def api_company_brief_refresh(ticker):
+    ticker = ticker.upper()
+    with db.connect() as conn:
+        company_name = _lookup_company_name(conn, ticker)
+    started = brief_mod.start_refresh(ticker, company_name, db)
+    return jsonify({"started": started}), (202 if started else 200)
+
+
+# -- API tokens (managed from the signed-in UI; usable read-only by agents) --
+
+@app.route("/api/tokens", methods=["GET"])
+def api_tokens_list():
+    if "user_id" not in session:
+        return jsonify({"error": "auth_required"}), 401
+    with db.connect() as conn:
+        rows = conn.execute(
+            "SELECT id, name, prefix, created_at, last_used_at, revoked_at FROM api_tokens "
+            "WHERE user_id = ? ORDER BY id DESC", (session["user_id"],)
+        ).fetchall()
+    return jsonify({"tokens": [dict(r) for r in rows]})
+
+
+@app.route("/api/tokens", methods=["POST"])
+def api_tokens_create():
+    if "user_id" not in session:
+        return jsonify({"error": "auth_required"}), 401
+    name = ((request.get_json(silent=True) or {}).get("name") or "").strip()[:60]
+    if not name:
+        return jsonify({"error": "A token name is required."}), 400
+    token = "sx_" + secrets.token_urlsafe(32)
+    with db.connect() as conn:
+        conn.execute(
+            "INSERT INTO api_tokens (user_id, name, token_hash, prefix) VALUES (?, ?, ?, ?)",
+            (session["user_id"], name, hashlib.sha256(token.encode()).hexdigest(), token[:10]),
+        )
+    # The only time the raw token is ever returned.
+    return jsonify({"token": token, "name": name}), 201
+
+
+@app.route("/api/tokens/<int:token_id>", methods=["DELETE"])
+def api_tokens_revoke(token_id):
+    if "user_id" not in session:
+        return jsonify({"error": "auth_required"}), 401
+    with db.connect() as conn:
+        cur = conn.execute(
+            "UPDATE api_tokens SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL",
+            (utcnow_iso(), token_id, session["user_id"]),
+        )
+    return jsonify({"revoked": cur.rowcount > 0})
 
 
 @app.route("/api/companies/<ticker>/stock-pitch")

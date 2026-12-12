@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { useOutletContext } from 'react-router-dom'
+import { useCompany } from './CompanyContext'
 import { getCompanyHistoricalFactors, getCompanySignals } from '../../lib/api'
 import IntegratedScorecard from '../../components/IntegratedScorecard'
 
 export default function ScoringTab() {
-  const { ticker } = useOutletContext()
+  const { ticker } = useCompany()
   const [historical, setHistorical] = useState(null)
   const [signals, setSignals] = useState(null)
   const [loading, setLoading] = useState(true)

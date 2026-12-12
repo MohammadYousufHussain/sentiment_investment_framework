@@ -55,22 +55,6 @@ export async function authLogout() {
 
 // -- Data endpoints ---------------------------------------------------------
 
-export function getFilters() {
-  return request('getFilters', '/api/filters')
-}
-
-export function getArticles(params = {}) {
-  const qs = new URLSearchParams(
-    Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v != null))
-  )
-  return request('getArticles', `/api/articles?${qs.toString()}`)
-}
-
-export function getEntities(query) {
-  const qs = new URLSearchParams({ query })
-  return request('getEntities', `/api/entities?${qs.toString()}`)
-}
-
 export function searchCompanies(query) {
   const qs = new URLSearchParams({ q: query })
   return request('searchCompanies', `/api/company-search?${qs.toString()}`)
@@ -154,22 +138,26 @@ export function getStockPitch(ticker, stance, { refresh = false } = {}) {
   return request('getStockPitch', `/api/companies/${encodeURIComponent(ticker)}/stock-pitch${qs}`)
 }
 
-/**
- * Opens the Stage A search SSE stream and invokes onEvent for every message.
- * Returns the EventSource so the caller can close it.
- */
-export function streamSearch(query, { maxResults = 20, onEvent, onError } = {}) {
-  const qs = new URLSearchParams({ q: query, max_results: String(maxResults) })
-  const source = new EventSource(`/api/search-stream?${qs.toString()}`)
+// -- Company brief (persisted thesis + live headlines, one call) -------------
 
-  source.onmessage = (event) => {
-    try {
-      onEvent?.(JSON.parse(event.data))
-    } catch (err) {
-      onError?.(err)
-    }
-  }
-  source.onerror = (err) => onError?.(err)
+export function getBrief(ticker) {
+  return request('getBrief', `/api/companies/${encodeURIComponent(ticker)}/brief`)
+}
 
-  return source
+export function refreshBrief(ticker) {
+  return post('refreshBrief', `/api/companies/${encodeURIComponent(ticker)}/brief/refresh`, {})
+}
+
+// -- API tokens (read-only, for agents/scripts) -------------------------------
+
+export function listTokens() {
+  return request('listTokens', '/api/tokens')
+}
+
+export function createToken(name) {
+  return post('createToken', '/api/tokens', { name })
+}
+
+export function revokeToken(id) {
+  return request('revokeToken', `/api/tokens/${id}`, { method: 'DELETE' })
 }

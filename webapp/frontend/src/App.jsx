@@ -1,21 +1,14 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useParams } from 'react-router-dom'
 import { AuthProvider, RequireAuth } from './lib/auth'
 import Layout from './components/Layout'
 import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/LoginPage'
-import SearchPage from './pages/SearchPage'
-import BrowsePage from './pages/BrowsePage'
-import CompaniesPage from './pages/CompaniesPage'
+import WatchlistPage from './pages/WatchlistPage'
+import ApiTokensPage from './pages/ApiTokensPage'
 import CompanyLayout from './pages/company/CompanyLayout'
-import SentimentTab from './pages/company/SentimentTab'
-import ValuationTab from './pages/company/ValuationTab'
-import ScoringTab from './pages/company/ScoringTab'
-import ComparablesTab from './pages/company/ComparablesTab'
-import BullBearCaseTab from './pages/company/BullBearCaseTab'
-import InvestmentThesisTab from './pages/company/InvestmentThesisTab'
 
-// Wraps an app page in the auth gate + chrome (top bar, sidebar). Landing and
-// login render outside this, full-bleed.
+// Wraps an app page in the auth gate + chrome (top bar). Landing and login
+// render outside this, full-bleed.
 function AppShell({ children }) {
   return (
     <RequireAuth>
@@ -24,24 +17,28 @@ function AppShell({ children }) {
   )
 }
 
+// Old per-tab URLs (/companies/MU/valuation, /companies/MU/thesis, ...) map to
+// the single company page; the three analysis tabs keep their own deep link.
+const LEGACY_SECTION = { valuation: 'valuation', scoring: 'scoring', comparables: 'comparables' }
+function LegacyCompanyRedirect() {
+  const { ticker, '*': rest } = useParams()
+  const section = LEGACY_SECTION[(rest || '').split('/')[0]]
+  return <Navigate to={section ? `/c/${ticker}/${section}` : `/c/${ticker}`} replace />
+}
+
 export default function App() {
   return (
     <AuthProvider>
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/search" element={<AppShell><SearchPage /></AppShell>} />
-        <Route path="/companies" element={<AppShell><CompaniesPage /></AppShell>} />
-        <Route path="/companies/:ticker" element={<AppShell><CompanyLayout /></AppShell>}>
-          <Route index element={<Navigate to="sentiment" replace />} />
-          <Route path="sentiment" element={<SentimentTab />} />
-          <Route path="valuation" element={<ValuationTab />} />
-          <Route path="scoring" element={<ScoringTab />} />
-          <Route path="comparables" element={<ComparablesTab />} />
-          <Route path="bull-bear-case" element={<BullBearCaseTab />} />
-          <Route path="thesis" element={<InvestmentThesisTab />} />
-        </Route>
-        <Route path="/browse" element={<AppShell><BrowsePage /></AppShell>} />
+        <Route path="/companies" element={<AppShell><WatchlistPage /></AppShell>} />
+        {/* splat: "" = brief only, "valuation" etc. = that deep-dive row open */}
+        <Route path="/c/:ticker/*" element={<AppShell><CompanyLayout /></AppShell>} />
+        <Route path="/settings/api" element={<AppShell><ApiTokensPage /></AppShell>} />
+        <Route path="/companies/:ticker/*" element={<LegacyCompanyRedirect />} />
+        <Route path="/search" element={<Navigate to="/companies" replace />} />
+        <Route path="/browse" element={<Navigate to="/companies" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </AuthProvider>

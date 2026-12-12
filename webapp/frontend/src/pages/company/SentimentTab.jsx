@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useOutletContext } from 'react-router-dom'
+import { useCompany } from './CompanyContext'
 import { getCompanySignals, streamCompanySentiment } from '../../lib/api'
 import ArticleTable from '../../components/ArticleTable'
 import SourceStatCard from '../../components/SourceStatCard'
@@ -10,7 +10,7 @@ import SignalsCard from '../../components/SignalsCard'
 const SOURCE_NAMES = ['google_news_rss', 'newsapi', 'alpha_vantage', 'yahoo_ticker_news']
 
 export default function SentimentTab() {
-  const { ticker, detail, job } = useOutletContext()
+  const { ticker, detail, job } = useCompany()
   const [sentiment, setSentiment] = useState(null)
   const [sentimentLoading, setSentimentLoading] = useState(false)
   const [sentimentError, setSentimentError] = useState(null)

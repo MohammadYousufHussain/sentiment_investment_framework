@@ -43,8 +43,8 @@ function SentimentWindowBlock({ label, text, articles, ticker }) {
     <div className="border border-hairline rounded-lg bg-panel px-4 py-3">
       <div className="flex items-center justify-between mb-1.5">
         <span className="text-[11px] font-semibold text-ink uppercase tracking-wide">{label}</span>
-        <Link to={`/companies/${ticker}/sentiment`} className="text-[10px] text-ink-muted hover:text-series-1 shrink-0 ml-3">
-          ↗ View in Sentiment &amp; News
+        <Link to={`/c/${ticker}/methodology`} className="text-[10px] text-ink-muted hover:text-series-1 shrink-0 ml-3">
+          ↗ All scored news
         </Link>
       </div>
       {text && <p className="text-[12px] text-ink-secondary leading-relaxed mb-3">{text}</p>}
