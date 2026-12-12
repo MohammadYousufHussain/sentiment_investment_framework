@@ -144,3 +144,12 @@ CREATE TABLE IF NOT EXISTS tracked_companies (
     ticker       TEXT PRIMARY KEY,
     company_name TEXT NOT NULL
 );
+
+-- Per-user "hide from my watchlist". Data stays in the DB; re-adding the
+-- ticker removes the row.
+CREATE TABLE IF NOT EXISTS hidden_tickers (
+    user_id   INTEGER NOT NULL,
+    ticker    TEXT NOT NULL,
+    hidden_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, ticker)
+);

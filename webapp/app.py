@@ -370,6 +370,13 @@ def api_stage_b_trigger():
     if not items:
         return jsonify({"error": "tickers required"}), 400
 
+    uid = session.get("user_id")
+    if uid is not None:
+        with db.connect() as conn:
+            conn.executemany(
+                "DELETE FROM hidden_tickers WHERE user_id = ? AND ticker = ?",
+                [(uid, t) for t, _ in items],
+            )
     threading.Thread(target=_run_stage_b_background, args=(items,), daemon=True).start()
     return jsonify({"started": [t for t, _ in items]})
 
@@ -380,14 +387,68 @@ def api_stage_b_status():
         return jsonify(dict(_stage_b_jobs))
 
 
+def _hidden_tickers(conn) -> set:
+    uid = session.get("user_id")
+    if uid is None:
+        return set()
+    return {r["ticker"] for r in conn.execute("SELECT ticker FROM hidden_tickers WHERE user_id = ?", (uid,))}
+
+
+@app.route("/api/watchlist/<ticker>/hide", methods=["POST"])
+def api_watchlist_hide(ticker):
+    uid = session.get("user_id")
+    if uid is None:
+        return jsonify({"error": "auth_required"}), 401
+    ticker = ticker.strip().upper()
+    with db.connect() as conn:
+        conn.execute("INSERT OR IGNORE INTO hidden_tickers (user_id, ticker) VALUES (?, ?)", (uid, ticker))
+    return jsonify({"hidden": ticker})
+
+
+@app.route("/api/watchlist/<ticker>/unhide", methods=["POST"])
+def api_watchlist_unhide(ticker):
+    uid = session.get("user_id")
+    if uid is None:
+        return jsonify({"error": "auth_required"}), 401
+    with db.connect() as conn:
+        conn.execute("DELETE FROM hidden_tickers WHERE user_id = ? AND ticker = ?", (uid, ticker.strip().upper()))
+    return jsonify({"unhidden": ticker.strip().upper()})
+
+
+@app.route("/api/news-ticker")
+def api_news_ticker():
+    """Most recent headlines across the caller's visible watchlist, for the header tape."""
+    with db.connect() as conn:
+        hidden = _hidden_tickers(conn)
+        rows = conn.execute(
+            "SELECT query_context AS ticker, title, source, published_at FROM articles "
+            "WHERE stage = 'B' AND title IS NOT NULL AND title != '' AND published_at IS NOT NULL "
+            "ORDER BY published_at DESC LIMIT 600"
+        ).fetchall()
+    seen, per_ticker, items = set(), {}, []
+    for r in rows:
+        t = r["ticker"]
+        key = (r["title"] or "").strip().lower()
+        if t in hidden or key in seen or per_ticker.get(t, 0) >= 3:
+            continue
+        seen.add(key)
+        per_ticker[t] = per_ticker.get(t, 0) + 1
+        items.append({"ticker": t, "title": r["title"], "source": r["source"], "published_at": r["published_at"]})
+        if len(items) >= 30:
+            break
+    return jsonify({"items": items})
+
+
 @app.route("/api/companies")
 def api_companies():
     with db.connect() as conn:
+        hidden = _hidden_tickers(conn)
         rows = conn.execute("""
             SELECT query_context AS ticker, COUNT(*) AS article_count,
                    MIN(published_at) AS earliest, MAX(published_at) AS latest
             FROM articles WHERE stage = 'B' GROUP BY query_context
         """).fetchall()
+        rows = [r for r in rows if r["ticker"] not in hidden]
 
         companies = []
         for r in rows:
@@ -412,7 +473,7 @@ def api_companies():
             c.update(brief_mod.watchlist_summary(db, c["ticker"]))
         except Exception:
             pass
-    return jsonify({"companies": companies})
+    return jsonify({"companies": companies, "hidden": sorted(hidden)})
 
 
 @app.route("/api/companies/<ticker>")

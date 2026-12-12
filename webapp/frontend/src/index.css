@@ -91,3 +91,23 @@ body {
   0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-series-1) 35%, transparent); }
   50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-series-1) 0%, transparent); }
 }
+
+/* Header news tape: seamless loop over two identical rows; pauses on hover/focus. */
+@keyframes tape-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.news-tape {
+  mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+}
+.news-tape-track {
+  animation: tape-scroll var(--tape-duration, 90s) linear infinite;
+}
+.news-tape:hover .news-tape-track,
+.news-tape:focus-within .news-tape-track {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .news-tape { overflow-x: auto !important; }
+  .news-tape-track { animation: none; }
+}

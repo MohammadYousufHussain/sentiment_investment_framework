@@ -68,6 +68,14 @@ export function getStageBStatus() {
   return request('getStageBStatus', '/api/stage-b/status')
 }
 
+export function hideTicker(ticker) {
+  return post('hideTicker', `/api/watchlist/${encodeURIComponent(ticker)}/hide`, {})
+}
+
+export function getNewsTicker() {
+  return request('getNewsTicker', '/api/news-ticker')
+}
+
 export function getCompanies() {
   return request('getCompanies', '/api/companies')
 }

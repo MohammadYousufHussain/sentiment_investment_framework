@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getCompanies, getStageBStatus, searchCompanies, triggerStageB } from '../lib/api'
+import { getCompanies, getStageBStatus, hideTicker, searchCompanies, triggerStageB } from '../lib/api'
 import { Badge } from '../components/Badge'
 import { SentimentDirection, VerdictChip } from '../components/brief/Verdict'
 import { timeAgo } from '../lib/format'
@@ -87,12 +87,13 @@ function AddCompany({ tracked, onStarted }) {
   )
 }
 
-function CompanyCard({ c }) {
+function CompanyCard({ c, onHide }) {
+  const [confirming, setConfirming] = useState(false)
   const busy = c.status === 'running'
   const writing = c.brief_status === 'generating'
   const headline = c.latest_headline
   return (
-    <li>
+    <li className="relative">
       <Link
         to={`/c/${c.ticker}`}
         data-testid="company-card"
@@ -119,6 +120,27 @@ function CompanyCard({ c }) {
           {busy ? 'Fetching news…' : writing ? 'Writing the thesis…' : c.brief_as_of ? `Thesis updated ${timeAgo(c.brief_as_of)}` : `${c.article_count} articles`}
         </p>
       </Link>
+      {confirming ? (
+        <div
+          role="alertdialog"
+          aria-label={`Hide ${c.ticker} from your watchlist?`}
+          className="absolute top-2 right-2 flex items-center gap-2 rounded-md border border-hairline bg-panel px-2.5 py-1.5 shadow-lg text-[12px]"
+        >
+          <span className="text-ink-secondary">Hide {c.ticker}?</span>
+          <button onClick={() => onHide(c.ticker)} data-testid="hide-confirm" className="font-medium text-critical hover:underline cursor-pointer">Hide</button>
+          <button onClick={() => setConfirming(false)} className="text-ink-muted hover:text-ink cursor-pointer">Cancel</button>
+        </div>
+      ) : (
+        <button
+          onClick={() => setConfirming(true)}
+          data-testid="hide-button"
+          aria-label={`Hide ${c.ticker} from watchlist`}
+          title="Hide from watchlist"
+          className="absolute bottom-2 right-2 w-6 h-6 rounded text-ink-muted hover:text-ink hover:bg-panel text-[15px] leading-none cursor-pointer"
+        >
+          ×
+        </button>
+      )}
     </li>
   )
 }
@@ -126,12 +148,13 @@ function CompanyCard({ c }) {
 export default function WatchlistPage() {
   const [companies, setCompanies] = useState([])
   const [jobs, setJobs] = useState({})
+  const [hidden, setHidden] = useState([])
   const [loading, setLoading] = useState(true)
   const timerRef = useRef(null)
 
   const load = useCallback(() => {
     return Promise.all([getCompanies(), getStageBStatus()])
-      .then(([cd, jd]) => { setCompanies(cd.companies); setJobs(jd); return { cd, jd } })
+      .then(([cd, jd]) => { setCompanies(cd.companies); setHidden(cd.hidden ?? []); setJobs(jd); return { cd, jd } })
       .catch(() => null)
       .finally(() => setLoading(false))
   }, [])
@@ -154,11 +177,18 @@ export default function WatchlistPage() {
   const byTicker = {}
   for (const c of companies) byTicker[c.ticker] = { ...c }
   for (const [ticker, job] of Object.entries(jobs)) {
+    if (hidden.includes(ticker)) continue
     byTicker[ticker] = {
       article_count: 0, ...byTicker[ticker], ticker,
       company_name: byTicker[ticker]?.company_name ?? job.company_name, status: job.status,
     }
   }
+  function onHide(ticker) {
+    setHidden((h) => [...h, ticker])
+    setCompanies((cs) => cs.filter((c) => c.ticker !== ticker))
+    hideTicker(ticker).catch(load)
+  }
+
   const rows = Object.values(byTicker).sort((a, b) => a.ticker.localeCompare(b.ticker))
 
   return (
@@ -175,10 +205,10 @@ export default function WatchlistPage() {
       {loading ? (
         <p role="status" className="text-sm text-ink-muted py-8">Loading…</p>
       ) : rows.length === 0 ? (
-        <p className="text-sm text-ink-muted py-8">Nothing here yet — add a company above to get started.</p>
+        <p className="text-sm text-ink-muted py-8">Nothing here yet — add a company above to get started (adding a hidden ticker brings it back).</p>
       ) : (
         <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" data-testid="watchlist">
-          {rows.map((c) => <CompanyCard key={c.ticker} c={c} />)}
+          {rows.map((c) => <CompanyCard key={c.ticker} c={c} onHide={onHide} />)}
         </ul>
       )}
     </main>

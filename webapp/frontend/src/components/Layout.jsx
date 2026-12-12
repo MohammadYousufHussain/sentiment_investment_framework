@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { getNewsTicker } from '../lib/api'
+import { timeAgo } from '../lib/format'
 import { useAuth } from '../lib/auth'
 
 function Wordmark() {
@@ -68,6 +70,47 @@ function UserMenu() {
   )
 }
 
+function NewsTape() {
+  const [items, setItems] = useState([])
+
+  useEffect(() => {
+    let cancelled = false
+    const load = () => getNewsTicker().then((d) => !cancelled && setItems(d.items ?? [])).catch(() => {})
+    load()
+    const id = setInterval(load, 5 * 60 * 1000)
+    return () => { cancelled = true; clearInterval(id) }
+  }, [])
+
+  if (items.length === 0) return <div className="flex-1" />
+
+  const row = (hiddenCopy) => (
+    <ul className="flex shrink-0 items-center" aria-hidden={hiddenCopy || undefined}>
+      {items.map((it, i) => (
+        <li key={i} className="shrink-0">
+          <Link
+            to={`/c/${it.ticker}`}
+            tabIndex={hiddenCopy ? -1 : undefined}
+            className="flex items-center gap-2 px-5 text-[12px] hover:text-ink transition-colors"
+          >
+            <span className="font-mono font-semibold text-series-1">{it.ticker}</span>
+            <span className="text-ink-secondary whitespace-nowrap">{it.title}</span>
+            <span className="text-ink-muted whitespace-nowrap">{timeAgo(it.published_at)}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+
+  return (
+    <nav aria-label="Latest headlines" data-testid="news-tape" className="news-tape flex-1 min-w-0 mx-3 sm:mx-6 overflow-hidden">
+      <div className="news-tape-track flex w-max" style={{ '--tape-duration': `${Math.max(60, items.length * 6)}s` }}>
+        {row(false)}
+        {row(true)}
+      </div>
+    </nav>
+  )
+}
+
 export default function Layout({ children }) {
   return (
     <div className="min-h-screen flex flex-col bg-page-glow text-ink">
@@ -79,6 +122,7 @@ export default function Layout({ children }) {
       </a>
       <header className="sticky top-0 z-30 h-14 shrink-0 border-b border-hairline bg-page/90 backdrop-blur flex items-center justify-between px-4 sm:px-6">
         <Wordmark />
+        <NewsTape />
         <UserMenu />
       </header>
       <div className="flex-1 min-w-0">{children}</div>
