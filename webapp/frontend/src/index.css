@@ -5,14 +5,14 @@
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", monospace;
 
   /* Chart chrome & ink -- dark surface, from the validated reference palette */
-  --color-page: #0a0a0a;
-  --color-surface: #131313;
-  --color-panel: #1a1a19;
-  --color-panel-hover: #202020;
-  --color-hairline: #2c2c2a;
+  --color-page: #0b1020;
+  --color-surface: #111832;
+  --color-panel: #182244;
+  --color-panel-hover: #1e2a52;
+  --color-hairline: #27335c;
   --color-ink: #ffffff;
-  --color-ink-secondary: #c3c2b7;
-  --color-ink-muted: #898781;
+  --color-ink-secondary: #c6cde2;
+  --color-ink-muted: #8d97b5;
 
   /* Categorical (fixed order -- never reassigned per-render) */
   --color-series-1: #3987e5; /* blue */
@@ -26,6 +26,19 @@
   --color-warning: #fab219;
   --color-serious: #ec835a;
   --color-critical: #e66767;
+}
+
+/* Midnight-navy page with a soft blue glow from the top. Cards stay opaque
+   (surface/panel) so text contrast is unaffected by the gradient. */
+.bg-page-glow {
+  background-color: var(--color-page);
+  background-image: radial-gradient(
+    ellipse 90% 55% at 50% -8%,
+    color-mix(in srgb, var(--color-series-1) 16%, transparent),
+    transparent 72%
+  );
+  background-repeat: no-repeat;
+  background-attachment: fixed;
 }
 
 body {

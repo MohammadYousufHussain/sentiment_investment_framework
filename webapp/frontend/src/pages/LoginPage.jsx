@@ -47,7 +47,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-page text-ink flex flex-col">
+    <div className="min-h-screen bg-page-glow text-ink flex flex-col">
       <header className="px-4 sm:px-8 py-5">
         <Link to="/" className="inline-flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-series-1 shadow-[0_0_8px_var(--color-series-1)]" />

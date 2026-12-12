@@ -70,7 +70,7 @@ function UserMenu() {
 
 export default function Layout({ children }) {
   return (
-    <div className="min-h-screen flex flex-col bg-page text-ink">
+    <div className="min-h-screen flex flex-col bg-page-glow text-ink">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded focus:bg-surface focus:px-3 focus:py-2 focus:text-sm"

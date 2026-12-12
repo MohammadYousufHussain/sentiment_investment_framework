@@ -29,7 +29,7 @@ export default function LandingPage() {
   const appHref = user ? '/companies' : '/login'
 
   return (
-    <div className="min-h-screen bg-page text-ink">
+    <div className="min-h-screen bg-page-glow text-ink">
       <header className="sticky top-0 z-20 border-b border-hairline bg-page/90 backdrop-blur">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2">
