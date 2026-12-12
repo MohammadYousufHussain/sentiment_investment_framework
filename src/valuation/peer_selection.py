@@ -14,7 +14,7 @@ from .sector_peers import SECTOR_PEERS
 # import so the valuation and sentiment subpackages stay independent of
 # each other; if the model choice drifts between the two uses that's fine,
 # they're unrelated calls.
-MODEL_NAME = "gemini-flash-lite-latest"
+MODEL_NAME = config.GEMINI_MODEL
 
 # Peer relationships don't shift week to week the way sentiment or price
 # does -- cached far longer than the qis_factors snapshot cache (15min) to

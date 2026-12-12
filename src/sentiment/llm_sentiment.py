@@ -7,7 +7,7 @@ from rapidfuzz import fuzz
 
 from .. import config
 
-MODEL_NAME = "gemini-flash-lite-latest"
+MODEL_NAME = config.GEMINI_MODEL
 DEFAULT_BATCH_SIZE = 15
 GROUNDING_MATCH_FLOOR = 85.0
 HALLUCINATION_DISCOUNT = 0.3

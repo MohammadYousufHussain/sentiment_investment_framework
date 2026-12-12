@@ -104,12 +104,16 @@ _ner_singletons = {}
 
 def get_ner_extractors():
     with _ner_lock:
-        if "spacy" not in _ner_singletons:
+        if "llm" not in _ner_singletons:
+            from src import config as _cfg
             from src.ner.llm_extractor import GeminiExtractor
-            from src.ner.spacy_fuzzy import SpacyFuzzyExtractor
 
             reference = get_company_reference()
-            _ner_singletons["spacy"] = SpacyFuzzyExtractor(reference=reference)
+            spacy_extractor = None
+            if _cfg.NER_SPACY_ENABLED:
+                from src.ner.spacy_fuzzy import SpacyFuzzyExtractor
+                spacy_extractor = SpacyFuzzyExtractor(reference=reference)
+            _ner_singletons["spacy"] = spacy_extractor
             _ner_singletons["llm"] = GeminiExtractor(reference=reference)
         return _ner_singletons["spacy"], _ner_singletons["llm"]
 
@@ -122,11 +126,15 @@ _sentiment_singletons = {}
 
 def get_sentiment_analyzers():
     with _sentiment_lock:
-        if "finbert" not in _sentiment_singletons:
-            from src.sentiment.finbert_analyzer import FinBertAnalyzer
+        if "llm" not in _sentiment_singletons:
+            from src import config as _cfg
             from src.sentiment.llm_sentiment import LLMSentimentAnalyzer
 
-            _sentiment_singletons["finbert"] = FinBertAnalyzer()
+            finbert = None
+            if _cfg.FINBERT_ENABLED:
+                from src.sentiment.finbert_analyzer import FinBertAnalyzer
+                finbert = FinBertAnalyzer()
+            _sentiment_singletons["finbert"] = finbert
             _sentiment_singletons["llm"] = LLMSentimentAnalyzer()
         return _sentiment_singletons["finbert"], _sentiment_singletons["llm"]
 

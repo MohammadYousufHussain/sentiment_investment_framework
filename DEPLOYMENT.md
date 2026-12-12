@@ -149,3 +149,18 @@ in this order:
    time under load.
 
 None of this is needed for "a persistent URL a small team can use."
+
+
+## Cost: optional heavy components are off by default
+
+Railway bills for RAM/CPU, so two local ML models are disabled unless you
+opt in with environment variables:
+
+| Variable | Default | Effect when `true` |
+| --- | --- | --- |
+| `FINBERT_ENABLED` | off | Loads FinBERT (~0.5GB RAM) for a per-article sentiment cross-check column. The overall score is LLM-only either way. |
+| `NER_SPACY_ENABLED` | off | Loads spaCy `en_core_web_trf` + torch (~1GB+ RAM) and ensembles it with the LLM company extractor. |
+
+`GEMINI_MODEL` (default `gemini-3.1-flash-lite`) sets the Gemini model for
+every LLM feature. Don't use the `-latest` aliases: they 404 on the `v1`
+API that current `google-genai` releases default to.

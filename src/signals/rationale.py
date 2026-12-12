@@ -7,7 +7,7 @@ from ..db.database import Database
 from ..sentiment.ensemble import LABEL_RANK, combine_article_sentiment
 from . import aggregation
 
-MODEL_NAME = "gemini-flash-lite-latest"
+MODEL_NAME = config.GEMINI_MODEL
 
 WINDOW_LABELS = {"recent": "Recent (0-3 days)", "mid": "Mid (4-14 days)", "historical": "Historical (15-30 days)"}
 

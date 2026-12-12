@@ -12,7 +12,7 @@ from ..signals.rationale import generate_sentiment_rationale
 from .peer_selection import suggest_peers
 from .rationale import generate_valuation_rationale
 
-MODEL_NAME = "gemini-flash-lite-latest"
+MODEL_NAME = config.GEMINI_MODEL
 
 # This is the expensive step in the Investment Thesis chain (two chained LLM
 # calls plus a scorecard fetch per peer) and, critically, doesn't depend on

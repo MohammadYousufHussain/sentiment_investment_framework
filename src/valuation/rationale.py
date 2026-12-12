@@ -8,7 +8,7 @@ from .historical_factors import FACTOR_LABELS, build_historical_scorecard
 # Same model already in production use elsewhere (src/sentiment/llm_sentiment.py,
 # src/valuation/peer_selection.py) -- kept as its own literal per those
 # modules' convention of staying independent of each other.
-MODEL_NAME = "gemini-flash-lite-latest"
+MODEL_NAME = config.GEMINI_MODEL
 
 PERCENT_METRICS = {"fcf_yield", "operating_margin", "return_on_equity", "revenue_growth", "eps_growth"}
 MULTIPLE_METRICS = {"trailing_pe", "ev_to_ebitda", "price_to_book", "debt_to_equity", "cash_conversion"}

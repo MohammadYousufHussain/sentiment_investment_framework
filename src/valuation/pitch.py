@@ -10,7 +10,7 @@ from .. import config
 from ..db.database import Database
 from .thesis import generate_investment_thesis
 
-MODEL_NAME = "gemini-flash-lite-latest"
+MODEL_NAME = config.GEMINI_MODEL
 
 WINDOW_LABELS = {"recent": "Recent (0-3 days)", "mid": "Mid (4-14 days)", "historical": "Historical (15-30 days)"}
 CASE_LABELS = [("base_case", "Base Case"), ("bull_case", "Bull Case"), ("bear_case", "Bear Case")]

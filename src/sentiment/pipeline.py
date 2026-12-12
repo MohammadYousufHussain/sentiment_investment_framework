@@ -5,6 +5,7 @@ import logging
 
 from ..db.database import Database
 from . import benchmark, ensemble
+from .. import config
 from .finbert_analyzer import FinBertAnalyzer
 from .llm_sentiment import LLMSentimentAnalyzer
 
@@ -39,7 +40,9 @@ def run_sentiment_analysis_iter(ticker: str, company_name: str, db: Database = N
     client (see /api/companies/<ticker>/sentiment-stream) instead of blocking
     silently for up to a minute."""
     db = db or Database()
-    finbert_analyzer = finbert_analyzer or FinBertAnalyzer()
+    # FinBERT is optional (config.FINBERT_ENABLED); None means skip that phase.
+    if finbert_analyzer is None and config.FINBERT_ENABLED:
+        finbert_analyzer = FinBertAnalyzer()
     llm_analyzer = llm_analyzer or LLMSentimentAnalyzer()
 
     with db.connect() as conn:
@@ -54,9 +57,10 @@ def run_sentiment_analysis_iter(ticker: str, company_name: str, db: Database = N
                     ticker, len(rows), len(to_process))
 
         # FinBERT -- fast, local, run inline per article.
-        finbert_total = len(to_process)
-        yield {"type": "progress", "phase": "finbert", "processed": 0, "total": finbert_total}
-        for i, row in enumerate(to_process, start=1):
+        finbert_total = len(to_process) if finbert_analyzer else 0
+        if finbert_analyzer:
+            yield {"type": "progress", "phase": "finbert", "processed": 0, "total": finbert_total}
+        for i, row in enumerate(to_process if finbert_analyzer else [], start=1):
             text = row["full_text"] or row["summary"] or ""
             if text:
                 result = finbert_analyzer.analyze(text, ticker, company_name)

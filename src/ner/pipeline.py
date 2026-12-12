@@ -3,17 +3,17 @@ from __future__ import annotations
 import json
 import logging
 
+from .. import config
 from ..db.database import Database
 from . import benchmark, ensemble
 from .llm_extractor import GeminiExtractor
 from .reference_data import CompanyReference
-from .spacy_fuzzy import SpacyFuzzyExtractor
 
 logger = logging.getLogger(__name__)
 
 
 def run_entity_extraction(query_context: str, db: Database = None,
-                           spacy_extractor: SpacyFuzzyExtractor = None,
+                           spacy_extractor=None,
                            llm_extractor: GeminiExtractor = None) -> dict:
     """Runs NER (spaCy+fuzzy AND LLM, both -- see architecture doc §2) on every
     article for this query_context that hasn't been processed yet, stores raw
@@ -24,7 +24,11 @@ def run_entity_extraction(query_context: str, db: Database = None,
     re-running a search only pays for genuinely new articles."""
     db = db or Database()
     reference = CompanyReference()
-    spacy_extractor = spacy_extractor or SpacyFuzzyExtractor(reference=reference)
+    # spaCy is optional (config.NER_SPACY_ENABLED); imported lazily so a
+    # LLM-only deployment never loads spacy/torch.
+    if spacy_extractor is None and config.NER_SPACY_ENABLED:
+        from .spacy_fuzzy import SpacyFuzzyExtractor
+        spacy_extractor = SpacyFuzzyExtractor(reference=reference)
     llm_extractor = llm_extractor or GeminiExtractor(reference=reference)
 
     with db.connect() as conn:
@@ -39,7 +43,7 @@ def run_entity_extraction(query_context: str, db: Database = None,
                     query_context, len(rows), len(to_process))
 
         # spaCy + fuzzy -- fast, local, run inline per article.
-        for row in to_process:
+        for row in (to_process if spacy_extractor else []):
             text = row["full_text"] or row["summary"] or ""
             if not text:
                 continue
