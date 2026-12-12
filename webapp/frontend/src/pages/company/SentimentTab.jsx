@@ -7,7 +7,7 @@ import SentimentSummaryCard from '../../components/SentimentSummaryCard'
 import TimeCoverageBar from '../../components/TimeCoverageBar'
 import SignalsCard from '../../components/SignalsCard'
 
-const SOURCE_NAMES = ['google_news_rss', 'newsapi', 'alpha_vantage', 'benzinga', 'yahoo_ticker_news']
+const SOURCE_NAMES = ['google_news_rss', 'newsapi', 'alpha_vantage', 'yahoo_ticker_news']
 
 export default function SentimentTab() {
   const { ticker, detail, job } = useOutletContext()

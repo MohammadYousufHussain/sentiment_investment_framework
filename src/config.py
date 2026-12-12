@@ -29,3 +29,7 @@ FINBERT_ENABLED = (os.environ.get("FINBERT_ENABLED") or "").lower() in ("1", "tr
 # which already returns grounded, relevance-rated company mentions. Set
 # NER_SPACY_ENABLED=true to run it alongside the LLM again (noisy-OR ensemble).
 NER_SPACY_ENABLED = (os.environ.get("NER_SPACY_ENABLED") or "").lower() in ("1", "true", "yes")
+
+# Benzinga is off by default (its key was returning 401 and every fetch just
+# burned a call and logged an error). Set BENZINGA_ENABLED=true to restore it.
+BENZINGA_ENABLED = (os.environ.get("BENZINGA_ENABLED") or "").lower() in ("1", "true", "yes")

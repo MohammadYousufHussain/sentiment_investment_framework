@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import time
 
+from .. import config
 from ..db.database import Database, utcnow_iso
 from .alpha_vantage_client import AlphaVantageSource
 from .benzinga_client import BenzingaSource
@@ -134,21 +135,23 @@ def _build_stage_b_sources():
     google_rss = GoogleNewsRSSSource()
     newsapi = NewsAPISource()
     alpha_vantage = AlphaVantageSource()
-    benzinga = BenzingaSource()
+    benzinga = BenzingaSource() if config.BENZINGA_ENABLED else None
     yahoo_ticker = YahooTickerNewsSource()
 
-    return [
+    sources = [
         (google_rss.name, google_rss.min_delay_seconds,
          lambda ticker, company_name, max_results: google_rss.fetch(company_name, max_results=max_results, stage="B")),
         (newsapi.name, newsapi.min_delay_seconds,
          lambda ticker, company_name, max_results: newsapi.fetch(company_name, max_results=max_results, stage="B")),
         (alpha_vantage.name, alpha_vantage.min_delay_seconds,
          lambda ticker, company_name, max_results: alpha_vantage.fetch_by_ticker(ticker, max_results=max_results)),
-        (benzinga.name, benzinga.min_delay_seconds,
-         lambda ticker, company_name, max_results: benzinga.fetch(ticker, max_results=max_results)),
         (yahoo_ticker.name, yahoo_ticker.min_delay_seconds,
          lambda ticker, company_name, max_results: yahoo_ticker.fetch(ticker, max_results=max_results)),
     ]
+    if benzinga:
+        sources.insert(3, (benzinga.name, benzinga.min_delay_seconds,
+                           lambda ticker, company_name, max_results: benzinga.fetch(ticker, max_results=max_results)))
+    return sources
 
 
 def run_stage_b_iter(ticker: str, company_name: str, db: Database = None, sources: list = None,
