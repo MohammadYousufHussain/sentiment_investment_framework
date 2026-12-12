@@ -1,3 +1,4 @@
+import { shortLabel } from '../../lib/format'
 // Shared verdict styling for the thesis block, company header and watchlist.
 export const VERDICT_TONE = { Bullish: 'good', Neutral: 'accent', Bearish: 'critical' }
 export const TONE_TEXT = { good: 'text-good', accent: 'text-series-1', critical: 'text-critical' }
@@ -39,7 +40,7 @@ export function SentimentDirection({ label, direction }) {
         </span>
       )}
       {d && label ? ' · ' : ''}
-      {label}
+      {shortLabel(label)}
     </span>
   )
 }

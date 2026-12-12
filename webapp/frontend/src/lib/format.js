@@ -29,3 +29,8 @@ export function signedRank(rank) {
   if (rank == null) return '—'
   return `${rank > 0 ? '+' : ''}${rank.toFixed(1)}`
 }
+
+// Display-only: stored labels stay "Somewhat-Bullish"/"Somewhat-Bearish"; the UI says "Mild-…".
+export function shortLabel(label) {
+  return label ? label.replace(/^Somewhat[- ]/i, 'Mild-') : label
+}

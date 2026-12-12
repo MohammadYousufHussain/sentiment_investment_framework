@@ -50,9 +50,9 @@ function formatMetric(key, value) {
 function rankLabel(v) {
   if (v == null) return 'No data'
   if (v >= 1.5) return 'Bullish'
-  if (v >= 0.5) return 'Somewhat Bullish'
+  if (v >= 0.5) return 'Mild-Bullish'
   if (v > -0.5) return 'Neutral'
-  if (v > -1.5) return 'Somewhat Bearish'
+  if (v > -1.5) return 'Mild-Bearish'
   return 'Bearish'
 }
 

@@ -1,3 +1,4 @@
+import { shortLabel } from '../lib/format'
 const LABEL_ORDER = ['Bullish', 'Somewhat-Bullish', 'Neutral', 'Somewhat-Bearish', 'Bearish']
 
 const LABEL_COLORS = {
@@ -14,7 +15,7 @@ function LabelDistributionBar({ labelCounts }) {
     <div className="space-y-2">
       {LABEL_ORDER.map((label) => (
         <div key={label} className="flex items-center gap-3">
-          <span className="text-[11px] text-ink-secondary w-32 shrink-0">{label}</span>
+          <span className="text-[11px] text-ink-secondary w-32 shrink-0">{shortLabel(label)}</span>
           <div className="flex-1 h-3.5 rounded-sm bg-panel overflow-hidden">
             <div
               className="h-full rounded-sm"

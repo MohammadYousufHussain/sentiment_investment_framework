@@ -7,9 +7,9 @@ const WINDOW_LABELS = { recent: 'Recent (0-3 days)', mid: 'Mid (4-14 days)', his
 // window's continuous mean_rank reads as the label it's closest to.
 function rankLabel(v) {
   if (v >= 1.5) return 'Bullish'
-  if (v >= 0.5) return 'Somewhat Bullish'
+  if (v >= 0.5) return 'Mild-Bullish'
   if (v > -0.5) return 'Neutral'
-  if (v > -1.5) return 'Somewhat Bearish'
+  if (v > -1.5) return 'Mild-Bearish'
   return 'Bearish'
 }
 

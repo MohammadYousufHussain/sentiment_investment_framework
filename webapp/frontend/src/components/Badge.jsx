@@ -1,3 +1,4 @@
+import { shortLabel } from '../lib/format'
 export function Badge({ children, tone = 'neutral', className = '' }) {
   const tones = {
     neutral: 'bg-panel text-ink-secondary',
@@ -21,5 +22,5 @@ export function SentimentBadge({ label }) {
   let tone = 'neutral'
   if (l.includes('bullish')) tone = 'good'
   else if (l.includes('bearish')) tone = 'critical'
-  return <Badge tone={tone}>{label}</Badge>
+  return <Badge tone={tone}>{shortLabel(label)}</Badge>
 }
