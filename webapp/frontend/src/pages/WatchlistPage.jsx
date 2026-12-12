@@ -11,6 +11,7 @@ function AddCompany({ tracked, onStarted }) {
   const [open, setOpen] = useState(false)
   const [searching, setSearching] = useState(false)
   const [message, setMessage] = useState('')
+  const [manualName, setManualName] = useState('')
   const debounceRef = useRef(null)
   const containerRef = useRef(null)
 
@@ -30,17 +31,23 @@ function AddCompany({ tracked, onStarted }) {
       setSearching(true)
       searchCompanies(value.trim())
         .then((d) => { setResults(d.results); setOpen(true) })
-        .catch(() => setResults([]))
+        .catch(() => { setResults([]); setOpen(true) })
         .finally(() => setSearching(false))
     }, 250)
   }
 
   function add(c) {
-    setOpen(false); setQuery(''); setResults([])
+    setOpen(false); setQuery(''); setResults([]); setManualName('')
     triggerStageB([{ ticker: c.ticker, company_name: c.company_name }])
       .then(() => { setMessage(`Added ${c.ticker} — fetching news and writing the first brief…`); onStarted?.() })
       .catch((err) => setMessage(`Couldn't add ${c.ticker}: ${err.message}`))
   }
+
+  // The ticker list is a periodic SEC snapshot, so very new listings can be
+  // missing. If the query looks like a ticker and isn't in the results, let
+  // the user add it by hand (the company name drives the news search).
+  const typed = query.trim().toUpperCase()
+  const canAddManually = !searching && /^[A-Z][A-Z.\-]{0,5}$/.test(typed) && !results.some((r) => r.ticker.toUpperCase() === typed)
 
   return (
     <div ref={containerRef} className="relative mb-8">
@@ -79,6 +86,27 @@ function AddCompany({ tracked, onStarted }) {
                 </button>
               </li>
             ))
+          )}
+          {canAddManually && (
+            <li className="border-t border-hairline px-4 py-3" data-testid="manual-add">
+              <p className="text-[12px] text-ink-muted mb-2">Not in the ticker list? Add <span className="font-mono font-semibold text-ink-secondary">{typed}</span> manually:</p>
+              <div className="flex gap-2">
+                <input
+                  value={manualName}
+                  onChange={(e) => setManualName(e.target.value)}
+                  placeholder="Company name (e.g. Anthropic PBC)"
+                  aria-label={`Company name for ${typed}`}
+                  className="flex-1 min-w-0 px-3 py-1.5 rounded-md border border-hairline bg-page text-[13px] text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-series-1/50"
+                />
+                <button
+                  onClick={() => manualName.trim() && add({ ticker: typed, company_name: manualName.trim() })}
+                  disabled={!manualName.trim()}
+                  className="px-3 py-1.5 rounded-md bg-series-1 text-white text-[12px] font-medium disabled:opacity-40 cursor-pointer"
+                >
+                  Add
+                </button>
+              </div>
+            </li>
           )}
         </ul>
       )}

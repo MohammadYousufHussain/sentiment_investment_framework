@@ -105,6 +105,8 @@ class CompanyReference:
 
         query_upper = query.upper()
         ticker_matches = [e for e in self.entries if e.ticker.upper().startswith(query_upper)]
+        # An exact ticker typed in full ranks first ("ANT" before "ANTX").
+        ticker_matches.sort(key=lambda e: (e.ticker.upper() != query_upper, len(e.ticker)))
 
         # A prefix match on the company name itself (e.g. "appl" -> "apple")
         # ranks ahead of fuzzy matches -- WRatio's partial-ratio component
