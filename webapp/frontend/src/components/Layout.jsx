@@ -41,7 +41,7 @@ function UserMenu() {
   if (!user) return null
 
   return (
-    <div className="relative" ref={menuRef}>
+    <div className="relative ml-auto" ref={menuRef}>
       <button
         onClick={() => setOpen((v) => !v)}
         className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-panel transition-colors"
@@ -92,7 +92,7 @@ function NewsTape() {
     return () => { cancelled = true; clearInterval(id) }
   }, [])
 
-  if (items.length === 0) return <div className="flex-1" />
+  if (items.length === 0) return <div className="hidden sm:block flex-1" />
 
   const row = (hiddenCopy) => (
     <ul className="flex shrink-0 items-center" aria-hidden={hiddenCopy || undefined}>
@@ -113,7 +113,7 @@ function NewsTape() {
   )
 
   return (
-    <nav aria-label="Latest headlines" data-testid="news-tape" className="news-tape flex-1 min-w-0 mx-3 sm:mx-6 overflow-hidden">
+    <nav aria-label="Latest headlines" data-testid="news-tape" className="news-tape order-last basis-full sm:order-none sm:basis-0 sm:flex-1 min-w-0 sm:mx-6 -mx-4 w-[calc(100%+2rem)] sm:w-auto border-t border-hairline sm:border-t-0 py-1.5 sm:py-0 overflow-hidden">
       <div className="news-tape-track flex w-max" style={{ '--tape-duration': `${Math.max(60, items.length * 6)}s` }}>
         {row(false)}
         {row(true)}
@@ -131,7 +131,7 @@ export default function Layout({ children }) {
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-30 h-14 shrink-0 border-b border-hairline bg-page/90 backdrop-blur flex items-center justify-between px-4 sm:px-6">
+      <header className="sticky top-0 z-30 shrink-0 border-b border-hairline bg-page/90 backdrop-blur flex flex-wrap items-center px-4 pt-2 sm:pt-0 sm:px-6 min-h-14">
         <Wordmark />
         <MainNav />
         <NewsTape />
