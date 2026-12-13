@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { getCompanies, getStageBStatus, hideTicker, searchCompanies, triggerStageB } from '../lib/api'
 import { Badge } from '../components/Badge'
 import { SentimentDirection, VerdictChange, VerdictChip } from '../components/brief/Verdict'
-import { shortLabel, signedRank, timeAgo } from '../lib/format'
+import { timeAgo } from '../lib/format'
+import { SentimentMovers, moversOf } from '../components/MarketSignals'
 
 function AddCompany({ tracked, onStarted }) {
   const [query, setQuery] = useState('')
@@ -174,42 +175,14 @@ function CompanyCard({ c, onHide }) {
   )
 }
 
-// Tickers whose news tone moved most: last 3 days vs the prior 2 weeks.
-function SentimentMovers({ companies }) {
-  const movers = companies
-    .filter((c) => c.sentiment_delta != null && Math.abs(c.sentiment_delta) >= 0.3)
-    .sort((a, b) => Math.abs(b.sentiment_delta) - Math.abs(a.sentiment_delta))
-    .slice(0, 10)
-  if (movers.length === 0) return null
+function MoversSection({ companies }) {
+  if (moversOf(companies).length === 0) return null
   return (
-    <section aria-labelledby="movers-heading" className="mb-8" data-testid="movers">
+    <section aria-labelledby="movers-heading" className="mb-8">
       <h2 id="movers-heading" className="text-[11px] uppercase tracking-wide text-ink-muted mb-2">
         Sentiment movers <span className="normal-case tracking-normal">· last 3 days vs prior 2 weeks</span>
       </h2>
-      <ul className="flex flex-wrap gap-2">
-        {movers.map((c) => {
-          const up = c.sentiment_delta > 0
-          return (
-            <li key={c.ticker}>
-              <Link
-                to={`/c/${c.ticker}`}
-                className="inline-flex items-center gap-2 rounded-full border border-hairline bg-surface hover:bg-panel px-3 py-1.5 text-[12px] transition-colors"
-              >
-                <span className="font-mono font-semibold text-ink">{c.ticker}</span>
-                <span className={up ? 'text-good' : 'text-critical'}>
-                  <span aria-hidden="true">{up ? '▲' : '▼'} </span>
-                  {up ? 'improving' : 'weakening'}
-                </span>
-                <span className="text-ink-muted">
-                  {c.sentiment_prior_label === c.sentiment_recent_label
-                    ? `${shortLabel(c.sentiment_recent_label)} (${signedRank(c.sentiment_delta)})`
-                    : `${shortLabel(c.sentiment_prior_label)} → ${shortLabel(c.sentiment_recent_label)}`}
-                </span>
-              </Link>
-            </li>
-          )
-        })}
-      </ul>
+      <SentimentMovers companies={companies} />
     </section>
   )
 }
@@ -261,7 +234,7 @@ export default function WatchlistPage() {
   const rows = Object.values(byTicker).sort((a, b) => a.ticker.localeCompare(b.ticker))
 
   return (
-    <main id="main" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-10">
+    <main id="main" className="max-w-6xl 2xl:max-w-[1700px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-10">
       <header className="mb-6">
         <h1 className="text-2xl font-semibold tracking-tight">Watchlist</h1>
         <p className="text-sm text-ink-secondary mt-1">
@@ -271,14 +244,14 @@ export default function WatchlistPage() {
 
       <AddCompany tracked={new Set(rows.map((r) => r.ticker))} onStarted={load} />
 
-      <SentimentMovers companies={companies} />
+      <MoversSection companies={companies} />
 
       {loading ? (
         <p role="status" className="text-sm text-ink-muted py-8">Loading…</p>
       ) : rows.length === 0 ? (
         <p className="text-sm text-ink-muted py-8">Nothing here yet — add a company above to get started (adding a hidden ticker brings it back).</p>
       ) : (
-        <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" data-testid="watchlist">
+        <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-3" data-testid="watchlist">
           {rows.map((c) => <CompanyCard key={c.ticker} c={c} onHide={onHide} />)}
         </ul>
       )}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getFeed } from '../lib/api'
+import { getCompanies, getFeed } from '../lib/api'
+import { SentimentMovers, VerdictChanges } from '../components/MarketSignals'
 import { SentimentBadge } from '../components/Badge'
 import { SOURCE_LABEL, dayLabel, timeAgo } from '../lib/format'
 
@@ -67,6 +68,9 @@ export default function FeedPage() {
   const [hideNeutral, setHideNeutral] = useState(false)
   const [primaryOnly, setPrimaryOnly] = useState(false)
   const [ticker, setTicker] = useState(null)
+  const [companies, setCompanies] = useState([])
+
+  useEffect(() => { getCompanies().then((d) => setCompanies(d.companies)).catch(() => {}) }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -95,51 +99,67 @@ export default function FeedPage() {
   }, [visible])
 
   return (
-    <main id="main" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-10">
+    <main id="main" className="max-w-6xl xl:max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-10">
       <header className="mb-5">
         <h1 className="text-2xl font-semibold tracking-tight">Today</h1>
         <p className="text-sm text-ink-secondary mt-1">Every headline across your watchlist, newest first, with how the news reads for each stock.</p>
       </header>
 
-      <div className="flex flex-wrap items-center gap-2 mb-5" role="group" aria-label="Feed filters">
-        <Toggle pressed={hideNeutral} onClick={() => setHideNeutral((v) => !v)} testId="filter-hide-neutral">Hide neutral</Toggle>
-        <Toggle pressed={primaryOnly} onClick={() => setPrimaryOnly((v) => !v)} testId="filter-primary">About the company</Toggle>
-        {ticker && (
-          <button
-            onClick={() => setTicker(null)}
-            className="px-3 py-1.5 rounded-md border border-series-1/60 bg-series-1/15 text-series-1 text-[12px] font-medium cursor-pointer"
-          >
-            {ticker} ✕
-          </button>
-        )}
-      </div>
-
-      {error && items === null ? (
-        <p role="alert" className="text-sm text-critical py-8">Couldn't load the feed. Try again in a moment.</p>
-      ) : items === null ? (
-        <p role="status" className="text-sm text-ink-muted py-8">Loading…</p>
-      ) : groups.length === 0 ? (
-        <p className="text-sm text-ink-muted py-8">No headlines match these filters.</p>
-      ) : (
-        <div className="space-y-6" data-testid="feed">
-          {groups.map((g) => (
-            <section key={g.day} aria-label={g.day}>
-              <h2 className="text-[11px] uppercase tracking-wide text-ink-muted mb-2">{g.day}</h2>
-              <ul className="border border-hairline rounded-lg bg-surface overflow-hidden">
-                {g.rows.map((i) => <FeedRow key={i.id} item={i} onPickTicker={setTicker} />)}
-              </ul>
-            </section>
-          ))}
-          {items.length >= limit && (
+      <div className="grid xl:grid-cols-[minmax(0,1fr)_320px] gap-x-10 gap-y-8 items-start">
+        <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2 mb-5" role="group" aria-label="Feed filters">
+          <Toggle pressed={hideNeutral} onClick={() => setHideNeutral((v) => !v)} testId="filter-hide-neutral">Hide neutral</Toggle>
+          <Toggle pressed={primaryOnly} onClick={() => setPrimaryOnly((v) => !v)} testId="filter-primary">About the company</Toggle>
+          {ticker && (
             <button
-              onClick={() => setLimit((l) => l + PAGE)}
-              className="rounded-md border border-hairline px-4 py-2 text-[12px] font-medium text-ink-secondary hover:text-ink hover:bg-panel cursor-pointer"
+              onClick={() => setTicker(null)}
+              className="px-3 py-1.5 rounded-md border border-series-1/60 bg-series-1/15 text-series-1 text-[12px] font-medium cursor-pointer"
             >
-              Show more
+              {ticker} ✕
             </button>
           )}
         </div>
-      )}
+
+        {error && items === null ? (
+          <p role="alert" className="text-sm text-critical py-8">Couldn't load the feed. Try again in a moment.</p>
+        ) : items === null ? (
+          <p role="status" className="text-sm text-ink-muted py-8">Loading…</p>
+        ) : groups.length === 0 ? (
+          <p className="text-sm text-ink-muted py-8">No headlines match these filters.</p>
+        ) : (
+          <div className="space-y-6" data-testid="feed">
+            {groups.map((g) => (
+              <section key={g.day} aria-label={g.day}>
+                <h2 className="text-[11px] uppercase tracking-wide text-ink-muted mb-2">{g.day}</h2>
+                <ul className="border border-hairline rounded-lg bg-surface overflow-hidden">
+                  {g.rows.map((i) => <FeedRow key={i.id} item={i} onPickTicker={setTicker} />)}
+                </ul>
+              </section>
+            ))}
+            {items.length >= limit && (
+              <button
+                onClick={() => setLimit((l) => l + PAGE)}
+                className="rounded-md border border-hairline px-4 py-2 text-[12px] font-medium text-ink-secondary hover:text-ink hover:bg-panel cursor-pointer"
+              >
+                Show more
+              </button>
+            )}
+          </div>
+        )}
+        </div>
+
+        <aside aria-label="Signals" className="xl:sticky xl:top-[4.5rem] space-y-6">
+          <section aria-labelledby="rail-movers" className="border border-hairline rounded-lg bg-surface px-4 py-3">
+            <h2 id="rail-movers" className="text-[11px] uppercase tracking-wide text-ink-muted mb-1">Sentiment movers</h2>
+            <p className="text-[11px] text-ink-muted mb-2">Last 3 days vs prior 2 weeks</p>
+            <SentimentMovers companies={companies} layout="stack" />
+          </section>
+          <section aria-labelledby="rail-verdicts" className="border border-hairline rounded-lg bg-surface px-4 py-3">
+            <h2 id="rail-verdicts" className="text-[11px] uppercase tracking-wide text-ink-muted mb-2">Verdict changes</h2>
+            <VerdictChanges companies={companies} />
+          </section>
+        </aside>
+      </div>
     </main>
   )
 }
