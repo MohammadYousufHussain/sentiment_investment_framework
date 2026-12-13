@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import threading
 import time
 
@@ -12,11 +13,10 @@ logger = logging.getLogger(__name__)
 
 BASE_URL = "https://www.alphavantage.co/query"
 
-# AV's key here turned out to be on the free 25-requests/day tier (confirmed
-# empirically) and shares that quota with news ingestion -- each statement
-# type only actually changes once a quarter, so cache aggressively rather
-# than spending quota on repeat fetches. One cache dict shared by function
-# name (INCOME_STATEMENT / BALANCE_SHEET / CASH_FLOW), keyed by ticker.
+# Each statement type only changes once a quarter, so cache aggressively
+# (in memory, and persisted below) rather than spending quota on repeat fetches.
+# One cache dict shared by function name (INCOME_STATEMENT / BALANCE_SHEET /
+# CASH_FLOW / EARNINGS), keyed by ticker.
 _statement_cache: dict[tuple[str, str], tuple[float, dict]] = {}
 _cache_lock = threading.Lock()
 CACHE_TTL_SECONDS = 24 * 60 * 60
@@ -24,11 +24,12 @@ CACHE_TTL_SECONDS = 24 * 60 * 60
 # 25 requests/day, so a persisted copy this young is served without a call.
 DB_FRESH_SECONDS = 7 * 24 * 60 * 60
 
-# AV allows ~1 request/second on the free tier and the Comparables tab fires
-# several tickers' statements at once -- serialise + space out network calls.
+# The Comparables tab fires several tickers' statements at once -- serialise
+# and space out network calls so we never trip AV's burst limit.
 _net_lock = threading.Lock()
 _last_call = 0.0
-MIN_INTERVAL_SECONDS = 1.2
+# Paid plans allow ~5 req/s; a free key trips AV's burst message, which the retry below backs off from.
+MIN_INTERVAL_SECONDS = float(os.environ.get("ALPHA_VANTAGE_MIN_INTERVAL", "0.3"))
 # Set when AV says the daily quota is gone; skip network calls until then
 # (stale data is served instead) so we neither hammer it nor make users wait.
 _quota_blocked_until = 0.0
