@@ -3,6 +3,7 @@ import { AuthProvider, RequireAuth } from './lib/auth'
 import Layout from './components/Layout'
 import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/LoginPage'
+import HomePage from './pages/HomePage'
 import WatchlistPage from './pages/WatchlistPage'
 import FeedPage from './pages/FeedPage'
 import ApiTokensPage from './pages/ApiTokensPage'
@@ -33,6 +34,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/home" element={<AppShell><HomePage /></AppShell>} />
         <Route path="/companies" element={<AppShell><WatchlistPage /></AppShell>} />
         <Route path="/feed" element={<AppShell><FeedPage /></AppShell>} />
         {/* splat: "" = brief only, "valuation" etc. = that deep-dive row open */}

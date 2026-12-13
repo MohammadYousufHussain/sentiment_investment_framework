@@ -6,7 +6,7 @@ import { useAuth } from '../lib/auth'
 
 function Wordmark() {
   return (
-    <Link to="/companies" className="flex items-center gap-2" aria-label="Sentix — watchlist">
+    <Link to="/home" className="flex items-center gap-2" aria-label="Sentix — market overview">
       <div className="w-2 h-2 rounded-full bg-series-1 shadow-[0_0_8px_var(--color-series-1)]" />
       <span className="font-semibold tracking-tight text-[15px]">Sentix</span>
     </Link>
@@ -15,9 +15,10 @@ function Wordmark() {
 
 function MainNav() {
   const cls = ({ isActive }) =>
-    `px-2.5 py-1.5 rounded-md text-[13px] font-medium transition-colors ${isActive ? 'text-ink bg-panel' : 'text-ink-secondary hover:text-ink hover:bg-panel/60'}`
+    `px-2 sm:px-2.5 py-1.5 rounded-md text-[13px] font-medium transition-colors ${isActive ? 'text-ink bg-panel' : 'text-ink-secondary hover:text-ink hover:bg-panel/60'}`
   return (
     <nav aria-label="Main" className="flex items-center gap-1 ml-3 sm:ml-5">
+      <NavLink to="/home" className={cls}>Overview</NavLink>
       <NavLink to="/companies" className={cls}>Watchlist</NavLink>
       <NavLink to="/feed" className={cls}>Today</NavLink>
     </nav>

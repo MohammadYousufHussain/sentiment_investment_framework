@@ -205,7 +205,7 @@ def _public_user(row):
 # Read-only API tokens (for agents/scripts) may call only these GET routes --
 # an allowlist rather than "any GET", since some GETs (e.g. /sentiment) kick
 # off LLM work, and tokens must never trigger writes or refreshes.
-_TOKEN_ALLOWED = re.compile(r"^/api/(companies(/[A-Za-z0-9.\-]+/brief)?|feed)$")
+_TOKEN_ALLOWED = re.compile(r"^/api/(companies(/[A-Za-z0-9.\-]+/brief)?|feed|market/(indices|news|movers|insiders|congress))$")
 
 
 def _token_user_id():
@@ -426,6 +426,58 @@ def api_feed():
     with db.connect() as conn:
         hidden = _hidden_tickers(conn)
     return jsonify({"items": brief_mod.build_feed(db, exclude=hidden, limit=limit)})
+
+
+# -- Market overview (the home page) ------------------------------------------
+# Each endpoint is independent so one upstream failing never blanks the page.
+
+def _watch_tickers() -> list[str]:
+    with db.connect() as conn:
+        hidden = _hidden_tickers(conn)
+        rows = conn.execute("SELECT DISTINCT query_context AS t FROM articles WHERE stage = 'B'").fetchall()
+    return sorted(r["t"] for r in rows if r["t"] and r["t"] not in hidden)
+
+
+def _market_response(fn, *args):
+    from src import market_data  # noqa: F401  (import errors surface as 502, not a crash)
+    try:
+        return jsonify(fn(*args))
+    except Exception as exc:
+        logging.getLogger(__name__).warning("market endpoint failed: %s", exc)
+        return jsonify({"error": str(exc)}), 502
+
+
+@app.route("/api/market/indices")
+def api_market_indices():
+    from src import market_data
+    return _market_response(market_data.get_indices)
+
+
+@app.route("/api/market/news")
+def api_market_news():
+    from src import market_data
+    return _market_response(market_data.get_news, request.args.get("topic") or None)
+
+
+@app.route("/api/market/movers")
+def api_market_movers():
+    from src import market_data
+
+    def go():
+        return {**market_data.get_movers(), "watchlist": _watch_tickers()}
+    return _market_response(go)
+
+
+@app.route("/api/market/insiders")
+def api_market_insiders():
+    from src import market_data
+    return _market_response(lambda: market_data.get_trades("INSIDER_TX", _watch_tickers()))
+
+
+@app.route("/api/market/congress")
+def api_market_congress():
+    from src import market_data
+    return _market_response(lambda: market_data.get_trades("CONGRESS", _watch_tickers()))
 
 
 @app.route("/api/news-ticker")

@@ -26,7 +26,7 @@ const FEATURES = [
 
 export default function LandingPage() {
   const { user } = useAuth()
-  const appHref = user ? '/companies' : '/login'
+  const appHref = user ? '/home' : '/login'
 
   return (
     <div className="min-h-screen bg-page-glow text-ink">
@@ -39,7 +39,7 @@ export default function LandingPage() {
           <nav className="flex items-center gap-2 sm:gap-3">
             {user ? (
               <Link
-                to="/companies"
+                to="/home"
                 className="rounded-md bg-series-1 text-white text-[13px] font-medium px-3.5 py-1.5 hover:brightness-110 transition"
               >
                 Open app

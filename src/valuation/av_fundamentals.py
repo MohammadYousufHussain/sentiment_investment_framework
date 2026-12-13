@@ -239,3 +239,46 @@ def compute_profitability_series(income_statement: dict, period: str = "annual",
         })
 
     return series[-limit:]
+
+
+_MESSAGE_KEYS = ("Information", "Note", "Error Message")
+
+
+def av_get(params: dict, api_key: str = None) -> dict:
+    """Generic, rate-limit-safe Alpha Vantage GET (shares the spacing lock and
+    the daily-quota block with the statement fetcher). Returns the parsed JSON;
+    raises RuntimeError with AV's own message when it answers with a notice
+    instead of data (bad symbol, not entitled, quota)."""
+    global _last_call, _quota_blocked_until
+    api_key = api_key or config.ALPHA_VANTAGE_API_KEY
+    if not api_key:
+        raise ValueError("ALPHA_VANTAGE_API_KEY not set")
+    if time.time() < _quota_blocked_until:
+        raise RuntimeError("Alpha Vantage request limit reached; try again later.")
+    last_error = None
+    for attempt in range(3):
+        try:
+            with _net_lock:
+                wait = MIN_INTERVAL_SECONDS - (time.time() - _last_call)
+                if wait > 0:
+                    time.sleep(wait)
+                try:
+                    resp = get_with_retry(BASE_URL, params={**params, "apikey": api_key}, tries=2, backoff_seconds=2.0, timeout=40)
+                finally:
+                    _last_call = time.time()
+            data = resp.json()
+        except Exception as exc:
+            last_error = exc
+            continue
+        if isinstance(data, dict) and any(k in data for k in _MESSAGE_KEYS) and len(data) <= 2:
+            message = data.get("Information") or data.get("Note") or data.get("Error Message")
+            last_error = RuntimeError(f"Alpha Vantage {params.get('function')}: {message}")
+            lowered = message.lower()
+            if "per second" in lowered or "burst" in lowered:
+                time.sleep(1.5)
+                continue
+            if "per day" in lowered or "rate limit" in lowered:
+                _quota_blocked_until = time.time() + QUOTA_BLOCK_SECONDS
+            break
+        return data
+    raise last_error or RuntimeError("Alpha Vantage request failed")

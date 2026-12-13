@@ -17,7 +17,7 @@ export default function LoginPage() {
   const [error, setError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
 
-  const from = location.state?.from ?? '/companies'
+  const from = location.state?.from ?? '/home'
 
   if (!loading && user) {
     return <Navigate to={from} replace />

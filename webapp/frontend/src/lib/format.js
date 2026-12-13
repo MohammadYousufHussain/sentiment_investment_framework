@@ -48,3 +48,31 @@ export function daysSince(iso) {
   const t = new Date(iso).getTime()
   return Number.isNaN(t) ? Infinity : (Date.now() - t) / 86400000
 }
+
+export function formatPrice(v) {
+  if (v == null) return '—'
+  const a = Math.abs(v)
+  return a >= 1000 ? v.toLocaleString(undefined, { maximumFractionDigits: 2, minimumFractionDigits: 2 })
+    : a >= 1 || a === 0 ? v.toFixed(2) : v.toFixed(4)
+}
+
+export function formatPct(v, digits = 2) {
+  if (v == null) return '—'
+  return `${v > 0 ? '+' : ''}${v.toFixed(digits)}%`
+}
+
+// 1_250_000 -> "1.3M", 118919 -> "119K", 42 -> "42"
+export function compact(v) {
+  if (v == null) return '—'
+  const a = Math.abs(v)
+  if (a >= 1e9) return `${(v / 1e9).toFixed(1)}B`
+  if (a >= 1e6) return `${(v / 1e6).toFixed(1)}M`
+  if (a >= 1e3) return `${Math.round(v / 1e3)}K`
+  return `${Math.round(v)}`
+}
+
+export function shortDate(iso) {
+  if (!iso) return '—'
+  const d = new Date(iso.length === 10 ? `${iso}T12:00:00` : iso)
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+}

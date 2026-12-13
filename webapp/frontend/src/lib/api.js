@@ -78,6 +78,14 @@ export function hideTicker(ticker) {
   return post('hideTicker', `/api/watchlist/${encodeURIComponent(ticker)}/hide`, {})
 }
 
+export function getMarketIndices() { return request('getMarketIndices', '/api/market/indices') }
+export function getMarketNews(topic) {
+  return request('getMarketNews', `/api/market/news${topic ? `?topic=${encodeURIComponent(topic)}` : ''}`)
+}
+export function getMarketMovers() { return request('getMarketMovers', '/api/market/movers') }
+export function getMarketInsiders() { return request('getMarketInsiders', '/api/market/insiders') }
+export function getMarketCongress() { return request('getMarketCongress', '/api/market/congress') }
+
 export function getFeed(limit = 100) {
   return request('getFeed', `/api/feed?limit=${limit}`)
 }

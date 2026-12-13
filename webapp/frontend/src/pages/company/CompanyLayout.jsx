@@ -4,6 +4,7 @@ import { CompanyContext } from './CompanyContext'
 import BriefPage from './BriefPage'
 import { getBrief, getCompanyDetail, getStageBStatus, refreshBrief, triggerStageB } from '../../lib/api'
 import { timeAgo } from '../../lib/format'
+import Logo from '../../components/Logo'
 import { VerdictChip } from '../../components/brief/Verdict'
 
 const POLL_MS = 3000
@@ -91,7 +92,8 @@ export default function CompanyLayout() {
         <Link to="/companies" className="text-[12px] text-ink-muted hover:text-ink inline-block mb-3">← Watchlist</Link>
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <Logo ticker={ticker} size={34} />
               <h1 className="text-2xl font-semibold tracking-tight font-mono" data-testid="company-ticker">{ticker}</h1>
               <span className="text-lg text-ink-secondary" data-testid="company-name">{brief?.company_name}</span>
               <VerdictChip recommendation={brief?.verdict?.recommendation} />

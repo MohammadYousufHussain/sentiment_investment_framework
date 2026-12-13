@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getCompanies, getStageBStatus, hideTicker, searchCompanies, triggerStageB } from '../lib/api'
 import { Badge } from '../components/Badge'
+import Logo from '../components/Logo'
 import { SentimentDirection, VerdictChange, VerdictChip } from '../components/brief/Verdict'
 import { timeAgo } from '../lib/format'
 import { SentimentMovers, moversOf } from '../components/MarketSignals'
@@ -129,9 +130,12 @@ function CompanyCard({ c, onHide }) {
         className="block h-full border border-hairline rounded-lg bg-surface px-5 py-4 hover:bg-panel/50 hover:border-ink-muted/40 transition-colors"
       >
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="font-mono text-[15px] font-semibold text-ink">{c.ticker}</p>
-            <p className="text-[12px] text-ink-muted truncate">{c.company_name}</p>
+          <div className="min-w-0 flex items-center gap-3">
+            <Logo ticker={c.ticker} size={36} />
+            <div className="min-w-0">
+              <p className="font-mono text-[15px] font-semibold text-ink">{c.ticker}</p>
+              <p className="text-[12px] text-ink-muted truncate">{c.company_name}</p>
+            </div>
           </div>
           {c.verdict ? <VerdictChip recommendation={c.verdict} /> : <Badge tone="neutral">no thesis yet</Badge>}
         </div>
