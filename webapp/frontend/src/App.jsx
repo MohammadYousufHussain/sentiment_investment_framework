@@ -4,6 +4,7 @@ import Layout from './components/Layout'
 import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/LoginPage'
 import WatchlistPage from './pages/WatchlistPage'
+import FeedPage from './pages/FeedPage'
 import ApiTokensPage from './pages/ApiTokensPage'
 import CompanyLayout from './pages/company/CompanyLayout'
 
@@ -33,6 +34,7 @@ export default function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/companies" element={<AppShell><WatchlistPage /></AppShell>} />
+        <Route path="/feed" element={<AppShell><FeedPage /></AppShell>} />
         {/* splat: "" = brief only, "valuation" etc. = that deep-dive row open */}
         <Route path="/c/:ticker/*" element={<AppShell><CompanyLayout /></AppShell>} />
         <Route path="/settings/api" element={<AppShell><ApiTokensPage /></AppShell>} />

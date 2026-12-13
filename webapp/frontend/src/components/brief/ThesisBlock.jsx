@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { getStockPitch } from '../../lib/api'
-import { TONE_BORDER, TONE_DOT, VERDICT_TONE, VerdictChip } from './Verdict'
+import { TONE_BORDER, TONE_DOT, VERDICT_TONE, VerdictChange, VerdictChip } from './Verdict'
 
 const STANCES = [
   { key: 'Bullish', label: 'Bull' },
@@ -100,6 +100,7 @@ export default function ThesisBlock({ brief, onRetry }) {
       <div className={`border rounded-lg bg-surface px-5 py-5 ${TONE_BORDER[tone]}`}>
         <div className="flex items-center gap-3 mb-3">
           <VerdictChip recommendation={v.recommendation} size="lg" />
+          {!override && <VerdictChange change={v.change} />}
           <span className="text-[11px] text-ink-muted">
             {override ? `Arguing the ${override.stance} case specifically` : 'Where the evidence points'}
           </span>

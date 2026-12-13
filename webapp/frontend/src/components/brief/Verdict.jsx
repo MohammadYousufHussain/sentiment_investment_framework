@@ -1,4 +1,4 @@
-import { shortLabel } from '../../lib/format'
+import { daysSince, shortLabel, timeAgo } from '../../lib/format'
 // Shared verdict styling for the thesis block, company header and watchlist.
 export const VERDICT_TONE = { Bullish: 'good', Neutral: 'accent', Bearish: 'critical' }
 export const TONE_TEXT = { good: 'text-good', accent: 'text-series-1', critical: 'text-critical' }
@@ -41,6 +41,23 @@ export function SentimentDirection({ label, direction }) {
       )}
       {d && label ? ' · ' : ''}
       {shortLabel(label)}
+    </span>
+  )
+}
+
+// "Was Bullish · now Neutral · 2d ago" -- shown only for a recent flip, so it
+// stays a signal rather than permanent clutter.
+export function VerdictChange({ change, className = '' }) {
+  if (!change || daysSince(change.at) > 14) return null
+  const down = ['Bullish', 'Neutral', 'Bearish'].indexOf(change.to) > ['Bullish', 'Neutral', 'Bearish'].indexOf(change.from)
+  return (
+    <span
+      data-testid="verdict-change"
+      className={`inline-flex items-center gap-1 text-[11px] ${down ? 'text-critical' : 'text-good'} ${className}`}
+      title={`Verdict changed from ${change.from} to ${change.to}`}
+    >
+      <span aria-hidden="true">{down ? '▼' : '▲'}</span>
+      was {change.from} · {timeAgo(change.at)}
     </span>
   )
 }

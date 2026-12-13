@@ -204,7 +204,7 @@ def _public_user(row):
 # Read-only API tokens (for agents/scripts) may call only these GET routes --
 # an allowlist rather than "any GET", since some GETs (e.g. /sentiment) kick
 # off LLM work, and tokens must never trigger writes or refreshes.
-_TOKEN_ALLOWED = re.compile(r"^/api/companies(/[A-Za-z0-9.\-]+/brief)?$")
+_TOKEN_ALLOWED = re.compile(r"^/api/(companies(/[A-Za-z0-9.\-]+/brief)?|feed)$")
 
 
 def _token_user_id():
@@ -413,6 +413,18 @@ def api_watchlist_unhide(ticker):
     with db.connect() as conn:
         conn.execute("DELETE FROM hidden_tickers WHERE user_id = ? AND ticker = ?", (uid, ticker.strip().upper()))
     return jsonify({"unhidden": ticker.strip().upper()})
+
+
+@app.route("/api/feed")
+def api_feed():
+    """Cross-watchlist headline feed (the "Today" page)."""
+    try:
+        limit = max(1, min(int(request.args.get("limit", 100)), 300))
+    except ValueError:
+        limit = 100
+    with db.connect() as conn:
+        hidden = _hidden_tickers(conn)
+    return jsonify({"items": brief_mod.build_feed(db, exclude=hidden, limit=limit)})
 
 
 @app.route("/api/news-ticker")

@@ -72,6 +72,10 @@ export function hideTicker(ticker) {
   return post('hideTicker', `/api/watchlist/${encodeURIComponent(ticker)}/hide`, {})
 }
 
+export function getFeed(limit = 100) {
+  return request('getFeed', `/api/feed?limit=${limit}`)
+}
+
 export function getNewsTicker() {
   return request('getNewsTicker', '/api/news-ticker')
 }

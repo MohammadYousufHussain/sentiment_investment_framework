@@ -34,3 +34,17 @@ export function signedRank(rank) {
 export function shortLabel(label) {
   return label ? label.replace(/^Somewhat[- ]/i, 'Mild-') : label
 }
+
+export const SOURCE_LABEL = {
+  google_news_rss: 'Google News',
+  newsapi: 'NewsAPI',
+  alpha_vantage: 'Alpha Vantage',
+  yahoo_ticker_news: 'Yahoo Finance',
+  yahoo_search: 'Yahoo Finance',
+  benzinga: 'Benzinga',
+}
+
+export function daysSince(iso) {
+  const t = new Date(iso).getTime()
+  return Number.isNaN(t) ? Infinity : (Date.now() - t) / 86400000
+}

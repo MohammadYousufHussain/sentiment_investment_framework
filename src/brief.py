@@ -117,6 +117,15 @@ def _load_stored(db: Database, ticker: str):
 
 
 def _store(db: Database, ticker: str, payload: dict):
+    # Track verdict flips across refreshes: remember the previous verdict when
+    # it changes, otherwise carry the last recorded change forward.
+    prev, _ = _load_stored(db, ticker)
+    if prev:
+        old, new = prev.get("recommendation"), payload.get("recommendation")
+        if old and new and old != new:
+            payload["verdict_change"] = {"from": old, "to": new, "at": utcnow_iso()}
+        elif prev.get("verdict_change"):
+            payload["verdict_change"] = prev["verdict_change"]
     with db.connect() as conn:
         conn.execute(
             "INSERT INTO company_briefs (ticker, payload, generated_at) VALUES (?, ?, ?) "
@@ -224,6 +233,7 @@ def get_brief(ticker: str, company_name: str, db: Database, auto_start: bool = T
             "pillars": stored["pillars"],
             "key_risks": stored["key_risks"],
             "catalysts_to_watch": stored["catalysts_to_watch"],
+            "change": stored.get("verdict_change"),
         }
         brief["cases"] = {k: stored.get(f"{k}_case") for k in ("base", "bull", "bear")}
         brief["sentiment_evidence"] = stored.get("sentiment")
@@ -246,11 +256,65 @@ def watchlist_summary(db: Database, ticker: str) -> dict:
             "SELECT title, source, published_at FROM articles WHERE stage = 'B' AND query_context = ? "
             "ORDER BY published_at DESC LIMIT 1", (ticker,)
         ).fetchone()
+    w = snap["windows"]
+    recent, mid = w["recent"], w["mid"]
+    usable = lambda x: x["mean_rank"] is not None and not x["insufficient_data"]  # noqa: E731
+    moved = usable(recent) and usable(mid)
     return {
         "verdict": stored["recommendation"] if stored else None,
+        "verdict_change": stored.get("verdict_change") if stored else None,
+        "sentiment_recent_label": _rank_label(recent["mean_rank"]) if moved else None,
+        "sentiment_prior_label": _rank_label(mid["mean_rank"]) if moved else None,
+        "sentiment_delta": round(recent["mean_rank"] - mid["mean_rank"], 2) if moved else None,
         "brief_as_of": generated_at,
         "brief_status": "generating" if job.get("status") == "generating" else ("error" if job.get("status") == "error" else None),
         "sentiment_label": snap["label"],
         "sentiment_direction": snap["direction"],
         "latest_headline": dict(latest) if latest else None,
     }
+
+
+# -- cross-watchlist feed ----------------------------------------------------
+
+def build_feed(db: Database, exclude: set | None = None, limit: int = 100) -> list[dict]:
+    """Newest-first headlines across every tracked ticker, de-duplicated by
+    title (a story that hit several tickers is one row listing all of them),
+    each with its stored sentiment/relevance for the ticker it was filed under."""
+    exclude = exclude or set()
+    with db.connect() as conn:
+        articles = conn.execute(
+            "SELECT id, title, url, source, published_at, query_context AS ticker FROM articles "
+            "WHERE stage = 'B' AND title IS NOT NULL AND title != '' AND published_at IS NOT NULL "
+            "ORDER BY published_at DESC LIMIT ?",
+            (max(limit * 6, 300),),
+        ).fetchall()
+        ids = [a["id"] for a in articles if a["ticker"] not in exclude]
+        sent: dict[tuple, list[dict]] = {}
+        for i in range(0, len(ids), 500):
+            chunk = ids[i:i + 500]
+            marks = ",".join("?" * len(chunk))
+            for r in conn.execute(f"SELECT * FROM article_sentiment WHERE article_id IN ({marks})", chunk):
+                sent.setdefault((r["article_id"], r["ticker"]), []).append(dict(r))
+
+    by_title: dict[str, dict] = {}
+    out: list[dict] = []
+    for a in articles:
+        if a["ticker"] in exclude:
+            continue
+        key = a["title"].strip().lower()
+        if key in by_title:
+            if a["ticker"] not in by_title[key]["tickers"]:
+                by_title[key]["tickers"].append(a["ticker"])
+            continue
+        combined = combine_article_sentiment(sent.get((a["id"], a["ticker"]), []))
+        item = {
+            "id": a["id"], "ticker": a["ticker"], "tickers": [a["ticker"]], "title": a["title"],
+            "url": a["url"], "source": a["source"], "published_at": a["published_at"],
+            "label": combined["label"] if combined else None,
+            "relevance": combined["relevance"] if combined else None,
+        }
+        by_title[key] = item
+        out.append(item)
+        if len(out) >= limit:
+            break
+    return out

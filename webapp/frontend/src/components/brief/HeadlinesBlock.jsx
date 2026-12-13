@@ -1,18 +1,9 @@
 import { useMemo, useState } from 'react'
 import { SentimentBadge } from '../Badge'
-import { dayLabel, signedRank, timeAgo } from '../../lib/format'
+import { dayLabel, signedRank, timeAgo, SOURCE_LABEL } from '../../lib/format'
 
 const KEY_RELEVANCE = new Set(['Primary', 'Secondary'])
 const PAGE = 12
-
-const SOURCE_LABEL = {
-  google_news_rss: 'Google News',
-  newsapi: 'NewsAPI',
-  alpha_vantage: 'Alpha Vantage',
-  yahoo_ticker_news: 'Yahoo Finance',
-  yahoo_search: 'Yahoo Finance',
-  benzinga: 'Benzinga',
-}
 
 const WINDOWS = [
   { key: 'historical', label: '15d+' },

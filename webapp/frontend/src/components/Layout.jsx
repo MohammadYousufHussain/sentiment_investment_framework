@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import { getNewsTicker } from '../lib/api'
 import { timeAgo } from '../lib/format'
 import { useAuth } from '../lib/auth'
@@ -10,6 +10,17 @@ function Wordmark() {
       <div className="w-2 h-2 rounded-full bg-series-1 shadow-[0_0_8px_var(--color-series-1)]" />
       <span className="font-semibold tracking-tight text-[15px]">Sentix</span>
     </Link>
+  )
+}
+
+function MainNav() {
+  const cls = ({ isActive }) =>
+    `px-2.5 py-1.5 rounded-md text-[13px] font-medium transition-colors ${isActive ? 'text-ink bg-panel' : 'text-ink-secondary hover:text-ink hover:bg-panel/60'}`
+  return (
+    <nav aria-label="Main" className="flex items-center gap-1 ml-3 sm:ml-5">
+      <NavLink to="/companies" className={cls}>Watchlist</NavLink>
+      <NavLink to="/feed" className={cls}>Today</NavLink>
+    </nav>
   )
 }
 
@@ -122,6 +133,7 @@ export default function Layout({ children }) {
       </a>
       <header className="sticky top-0 z-30 h-14 shrink-0 border-b border-hairline bg-page/90 backdrop-blur flex items-center justify-between px-4 sm:px-6">
         <Wordmark />
+        <MainNav />
         <NewsTape />
         <UserMenu />
       </header>
