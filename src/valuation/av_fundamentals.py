@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import json
+import logging
 import threading
 import time
 
 from .. import config
 from ..ingestion.http_utils import get_with_retry
+
+logger = logging.getLogger(__name__)
 
 BASE_URL = "https://www.alphavantage.co/query"
 
@@ -16,6 +20,54 @@ BASE_URL = "https://www.alphavantage.co/query"
 _statement_cache: dict[tuple[str, str], tuple[float, dict]] = {}
 _cache_lock = threading.Lock()
 CACHE_TTL_SECONDS = 24 * 60 * 60
+# Quarterly statements only change once a quarter, and the free tier is
+# 25 requests/day, so a persisted copy this young is served without a call.
+DB_FRESH_SECONDS = 7 * 24 * 60 * 60
+
+# AV allows ~1 request/second on the free tier and the Comparables tab fires
+# several tickers' statements at once -- serialise + space out network calls.
+_net_lock = threading.Lock()
+_last_call = 0.0
+MIN_INTERVAL_SECONDS = 1.2
+# Set when AV says the daily quota is gone; skip network calls until then
+# (stale data is served instead) so we neither hammer it nor make users wait.
+_quota_blocked_until = 0.0
+QUOTA_BLOCK_SECONDS = 3600
+
+_db_singleton = None
+
+
+def _db():
+    global _db_singleton
+    if _db_singleton is None:
+        from ..db.database import Database
+        _db_singleton = Database()
+    return _db_singleton
+
+
+def _db_load(function: str, ticker: str):
+    try:
+        with _db().connect() as conn:
+            row = conn.execute(
+                "SELECT fetched_at, payload FROM fundamentals_cache WHERE function = ? AND ticker = ?",
+                (function, ticker),
+            ).fetchone()
+        return (row["fetched_at"], json.loads(row["payload"])) if row else None
+    except Exception:
+        logger.exception("fundamentals_cache read failed")
+        return None
+
+
+def _db_store(function: str, ticker: str, fetched_at: float, data: dict):
+    try:
+        with _db().connect() as conn:
+            conn.execute(
+                "INSERT INTO fundamentals_cache (function, ticker, fetched_at, payload) VALUES (?, ?, ?, ?) "
+                "ON CONFLICT(function, ticker) DO UPDATE SET fetched_at = excluded.fetched_at, payload = excluded.payload",
+                (function, ticker, fetched_at, json.dumps(data)),
+            )
+    except Exception:
+        logger.exception("fundamentals_cache write failed")
 
 
 def _to_float(v):
@@ -36,24 +88,72 @@ def _fetch_statement(function: str, ticker: str, api_key: str = None,
     failure mode either way: a rate-limit/error response has neither of its
     expected keys, and must raise clearly rather than be silently read as
     "no data exists"."""
+    global _last_call, _quota_blocked_until
+    ticker = ticker.upper()
     cache_key = (function, ticker)
     now = time.time()
     with _cache_lock:
         cached = _statement_cache.get(cache_key)
         if cached and now - cached[0] < CACHE_TTL_SECONDS:
             return cached[1]
+    persisted = _db_load(function, ticker)  # (fetched_at, data) or None, any age
+    if persisted and now - persisted[0] < DB_FRESH_SECONDS:
+        with _cache_lock:
+            _statement_cache[cache_key] = (now, persisted[1])
+        return persisted[1]
+
+    def stale_or_raise(exc: Exception):
+        # Anything is better than an error page: fall back to the last good
+        # copy (however old) and say so in the log.
+        if persisted:
+            logger.warning("serving stale %s for %s (%s)", function, ticker, exc)
+            return persisted[1]
+        raise exc
 
     api_key = api_key or config.ALPHA_VANTAGE_API_KEY
     if not api_key:
-        raise ValueError("ALPHA_VANTAGE_API_KEY not set (check .env)")
-    resp = get_with_retry(BASE_URL, params={"function": function, "symbol": ticker, "apikey": api_key})
-    data = resp.json()
-    if not any(key in data for key in success_keys):
-        message = data.get("Information") or data.get("Note") or data.get("Error Message") or str(data)
-        raise RuntimeError(f"Alpha Vantage {function} failed for {ticker}: {message}")
+        return stale_or_raise(ValueError("ALPHA_VANTAGE_API_KEY not set (check .env)"))
+    if now < _quota_blocked_until:
+        return stale_or_raise(RuntimeError(
+            f"Alpha Vantage daily request limit reached; {function} for {ticker} isn't cached yet. Try again later."
+        ))
 
+    data = None
+    last_error = None
+    for attempt in range(3):
+        try:
+            with _net_lock:
+                wait = MIN_INTERVAL_SECONDS - (time.time() - _last_call)
+                if wait > 0:
+                    time.sleep(wait)
+                try:
+                    resp = get_with_retry(BASE_URL, params={"function": function, "symbol": ticker, "apikey": api_key}, tries=2, backoff_seconds=2.0)
+                finally:
+                    _last_call = time.time()
+            data = resp.json()
+        except Exception as exc:  # network / HTTP error
+            last_error = exc
+            continue
+        if any(key in data for key in success_keys):
+            break
+        message = data.get("Information") or data.get("Note") or data.get("Error Message") or str(data)
+        last_error = RuntimeError(f"Alpha Vantage {function} failed for {ticker}: {message}")
+        data = None
+        lowered = message.lower()
+        if "per second" in lowered or "burst" in lowered:
+            time.sleep(1.5)  # transient burst limit: back off and retry
+            continue
+        if "per day" in lowered or "rate limit" in lowered or "premium" in lowered:
+            _quota_blocked_until = time.time() + QUOTA_BLOCK_SECONDS
+        break  # invalid symbol / quota: retrying won't help
+
+    if data is None:
+        return stale_or_raise(last_error or RuntimeError(f"Alpha Vantage {function} failed for {ticker}"))
+
+    fetched = time.time()
     with _cache_lock:
-        _statement_cache[cache_key] = (now, data)
+        _statement_cache[cache_key] = (fetched, data)
+    _db_store(function, ticker, fetched, data)
     return data
 
 

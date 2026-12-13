@@ -153,3 +153,14 @@ CREATE TABLE IF NOT EXISTS hidden_tickers (
     hidden_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id, ticker)
 );
+
+-- Alpha Vantage statement responses, persisted so Comparables/Valuation keep
+-- working across redeploys and when AV's (free-tier, 25/day) quota runs out:
+-- a stale copy is always better than an error.
+CREATE TABLE IF NOT EXISTS fundamentals_cache (
+    function   TEXT NOT NULL,
+    ticker     TEXT NOT NULL,
+    fetched_at REAL NOT NULL,
+    payload    TEXT NOT NULL,
+    PRIMARY KEY (function, ticker)
+);

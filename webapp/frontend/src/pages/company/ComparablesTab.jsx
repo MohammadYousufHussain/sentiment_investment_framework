@@ -148,18 +148,30 @@ export default function ComparablesTab() {
     setFactorWeights((prev) => ({ ...(Object.keys(prev).length ? prev : seededFactorWeights), [key]: value }))
   }
 
-  useEffect(() => {
+  // Peer suggestions: one automatic retry (the usual failure is a transient
+  // upstream hiccup), then a visible error with a manual Retry button.
+  function loadPeers({ refresh = false, attempt = 0 } = {}) {
     setPeersLoading(true)
     setPeersError(null)
-    setPeerTickers(null)
-    setCompanyData({})
-    getCompanyPeers(ticker)
+    getCompanyPeers(ticker, refresh ? { refresh: true } : undefined)
       .then((data) => {
         setPeersInfo(data)
         setPeerTickers(data.peers.slice(0, PEER_SLOTS).map((p) => p.ticker.toUpperCase()))
+        setPeersLoading(false)
       })
-      .catch((err) => setPeersError(err.message))
-      .finally(() => setPeersLoading(false))
+      .catch((err) => {
+        if (attempt < 1) { setTimeout(() => loadPeers({ refresh, attempt: attempt + 1 }), 2500); return }
+        setPeersError(err.message)
+        setPeersLoading(false)
+      })
+  }
+
+  useEffect(() => {
+    setPeerTickers(null)
+    setPeersInfo(null)
+    setCompanyData({})
+    loadPeers()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ticker])
 
   const columns = [ticker, ...(peerTickers ?? [])].filter(Boolean)
@@ -167,22 +179,23 @@ export default function ComparablesTab() {
   useEffect(() => {
     const missing = columns.filter((t) => !companyData[t])
     if (!missing.length) return
-    setCompanyData((prev) => {
-      const next = { ...prev }
-      for (const t of missing) next[t] = { loading: true, error: null, historical: null, signals: null }
-      return next
-    })
-    missing.forEach((t) => {
-      Promise.all([getCompanyHistoricalFactors(t), getCompanySignals(t).catch(() => null)])
-        .then(([historical, signals]) => {
-          setCompanyData((prev) => ({ ...prev, [t]: { loading: false, error: null, historical, signals } }))
-        })
-        .catch((err) => {
-          setCompanyData((prev) => ({ ...prev, [t]: { loading: false, error: err.message, historical: null, signals: null } }))
-        })
-    })
+    missing.forEach((t) => loadCompany(t))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [columns.join(',')])
+
+  // One company's column. Retries once automatically; after that the column
+  // shows its error with a Retry link rather than staying blank.
+  function loadCompany(t, attempt = 0) {
+    setCompanyData((prev) => ({ ...prev, [t]: { loading: true, error: null, historical: null, signals: null } }))
+    Promise.all([getCompanyHistoricalFactors(t), getCompanySignals(t).catch(() => null)])
+      .then(([historical, signals]) => {
+        setCompanyData((prev) => ({ ...prev, [t]: { loading: false, error: null, historical, signals } }))
+      })
+      .catch((err) => {
+        if (attempt < 1) { setTimeout(() => loadCompany(t, attempt + 1), 3000); return }
+        setCompanyData((prev) => ({ ...prev, [t]: { loading: false, error: err.message, historical: null, signals: null } }))
+      })
+  }
 
   // Fires once when the target+peer set is fully known -- same one-shot
   // pattern the Sentiment tab uses for its own LLM pass. Deliberately NOT
@@ -205,15 +218,7 @@ export default function ComparablesTab() {
   }
 
   function regenerate() {
-    setPeersLoading(true)
-    setPeersError(null)
-    getCompanyPeers(ticker, { refresh: true })
-      .then((data) => {
-        setPeersInfo(data)
-        setPeerTickers(data.peers.slice(0, PEER_SLOTS).map((p) => p.ticker.toUpperCase()))
-      })
-      .catch((err) => setPeersError(err.message))
-      .finally(() => setPeersLoading(false))
+    loadPeers({ refresh: true })
   }
 
   function setPeerSlot(index, value) {
@@ -261,7 +266,17 @@ export default function ComparablesTab() {
           </button>
         </div>
 
-        {peersError && <p className="text-sm text-critical mb-3">Failed to suggest peers: {peersError}</p>}
+        {peersError && (
+          <div role="alert" className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="text-sm text-critical">Couldn't suggest peers: {peersError}</p>
+            <button onClick={() => loadPeers()} className="text-[12px] font-medium text-series-1 hover:underline cursor-pointer">Retry</button>
+          </div>
+        )}
+        {peersInfo && peersInfo.source && peersInfo.source !== 'llm' && (
+          <p className="text-[11px] text-warning mb-3">
+            The AI peer picker was unavailable, so these come from the sector's curated list. Edit any ticker, or regenerate later.
+          </p>
+        )}
 
         {peerTickers && (
           <div className="flex flex-wrap gap-4 mb-4">
@@ -393,7 +408,17 @@ export default function ComparablesTab() {
                               return <td key={t} className="py-1.5 px-1"><p className="text-[11px] text-ink-muted text-center">…</p></td>
                             }
                             if (cd.error || !cd.historical) {
-                              return <td key={t} className="py-1.5 px-1"><p className="text-[11px] text-critical text-center">error</p></td>
+                              return (
+                                <td key={t} className="py-1.5 px-1 text-center">
+                                  <button
+                                    onClick={() => loadCompany(t)}
+                                    title={cd.error ? `${cd.error} — click to retry` : 'Click to retry'}
+                                    className="text-[11px] text-critical hover:underline cursor-pointer"
+                                  >
+                                    unavailable · retry
+                                  </button>
+                                </td>
+                              )
                             }
                             return (
                               <td key={t} className="py-1 px-1">
@@ -431,7 +456,7 @@ export default function ComparablesTab() {
                             <RationaleRow
                               colSpan={columns.length + 1}
                               loading={rationaleLoading}
-                              error={rationaleError}
+                              error={rationaleError || rationale?.errors?.sentiment}
                               text={rationale?.sentiment?.[winKey]}
                             />
                           </Fragment>
@@ -458,7 +483,7 @@ export default function ComparablesTab() {
                           <RationaleRow
                             colSpan={columns.length + 1}
                             loading={rationaleLoading}
-                            error={rationaleError}
+                            error={rationaleError || rationale?.errors?.valuation}
                             text={rationale?.valuation?.[row]}
                           />
                         )}

@@ -77,11 +77,19 @@ def _fetch_price_history_5y(ticker: str) -> pd.Series:
         cached = _price_history_cache.get(ticker)
         if cached and now - cached[0] < PRICE_CACHE_TTL_SECONDS:
             return cached[1]
-    try:
-        history = yf.Ticker(ticker).history(period="10y", auto_adjust=True)
-        close = history["Close"] if "Close" in history.columns else pd.Series(dtype=float)
-    except Exception:
-        close = pd.Series(dtype=float)
+    close = pd.Series(dtype=float)
+    for attempt in range(3):
+        try:
+            history = yf.Ticker(ticker).history(period="10y", auto_adjust=True)
+            close = history["Close"] if "Close" in history.columns else pd.Series(dtype=float)
+        except Exception:
+            close = pd.Series(dtype=float)
+        if not close.empty:
+            break
+        time.sleep(1.5 * (attempt + 1))
+    if close.empty:
+        # Don't cache a failed fetch as if it were real; reuse the last good one if we have it.
+        return cached[1] if cached else close
     with _price_history_lock:
         _price_history_cache[ticker] = (now, close)
     return close

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import logging
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -91,6 +92,8 @@ METRIC_IMPLICATIONS = {
     "institutional_ownership": "Very high concentration means much of the float is already owned by similar large, benchmark-aware holders -- less room for incremental buying and more risk of a synchronized exit. This factor treats lower concentration as less crowded, a different lens than reading high institutional ownership as a quality/support signal.",
 }
 
+logger = logging.getLogger(__name__)
+
 _snapshot_cache: dict[str, tuple[float, dict]] = {}
 _cache_lock = threading.Lock()
 CACHE_TTL_SECONDS = 900  # peers are shared across every ticker in a sector, so a short cache saves a lot of re-fetching
@@ -144,14 +147,36 @@ def _buyback_yield(cashflow: pd.DataFrame, market_cap) -> float | None:
 
 
 def _fetch_snapshot_cached(ticker: str) -> dict:
+    """Yahoo rate-limits shared server IPs and the fetch above swallows errors,
+    so an empty `info` (and/or history) means "Yahoo said no", not "no data".
+    Retry that, never cache it as if it were real, and fall back to the last
+    good snapshot (however old) before giving up."""
     now = time.time()
     with _cache_lock:
         cached = _snapshot_cache.get(ticker)
         if cached and now - cached[0] < CACHE_TTL_SECONDS:
             return cached[1]
-    snapshot = _fetch_snapshot(ticker)
+
+    snapshot = None
+    for attempt in range(3):
+        snap = _fetch_snapshot(ticker)
+        if snap["info"]:
+            snapshot = snap
+            break
+        if attempt < 2:
+            time.sleep(1.5 * (attempt + 1))
+        elif len(snap["history"]) > 0:
+            snapshot = snap  # prices without fundamentals: usable, but retry soon
+    if snapshot is None or not snapshot["info"]:
+        if cached:
+            logger.warning("Yahoo returned nothing for %s; serving stale snapshot", ticker)
+            return cached[1]
+        if snapshot is None:
+            raise RuntimeError(f"Market data for {ticker} is temporarily unavailable (Yahoo Finance returned nothing). Try again in a minute.")
     with _cache_lock:
-        _snapshot_cache[ticker] = (now, snapshot)
+        # A partial snapshot (no `info`) is cached only briefly so it heals fast.
+        stamp = now if snapshot["info"] else now - CACHE_TTL_SECONDS + 60
+        _snapshot_cache[ticker] = (stamp, snapshot)
     return snapshot
 
 
@@ -408,14 +433,23 @@ def build_factor_scorecard(ticker: str) -> dict:
     sector = subject_snapshot["info"].get("sector")
     universe = get_peer_universe(ticker, sector)
 
+    def _safe_snapshot(t):
+        try:
+            return _fetch_snapshot_cached(t)
+        except Exception:
+            logger.warning("peer snapshot failed for %s; scoring without it", t)
+            return None
+
     with ThreadPoolExecutor(max_workers=8) as pool:
-        snapshots = dict(zip(universe, pool.map(_fetch_snapshot_cached, universe)))
+        snapshots = {t: snap for t, snap in zip(universe, pool.map(_safe_snapshot, universe)) if snap is not None}
     snapshots[ticker] = subject_snapshot  # avoid re-fetching what we already have
+    # One flaky peer shouldn't sink the whole scorecard -- score against whoever answered.
+    universe = [t for t in universe if t in snapshots]
 
     sector_etf = SECTOR_ETF.get(sector)
     benchmark_tickers = [t for t in (sector_etf, "SPY") if t]
     with ThreadPoolExecutor(max_workers=4) as pool:
-        benchmarks = dict(zip(benchmark_tickers, pool.map(_fetch_snapshot_cached, benchmark_tickers)))
+        benchmarks = {t: b for t, b in zip(benchmark_tickers, pool.map(_safe_snapshot, benchmark_tickers)) if b is not None}
 
     def bench_return(bench_ticker):
         snap = benchmarks.get(bench_ticker)

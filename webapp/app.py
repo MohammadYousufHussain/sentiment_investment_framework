@@ -14,6 +14,7 @@ If you're actively changing the frontend, run the Vite dev server instead
 (see frontend/vite.config.js) and gives you hot reload.
 """
 import hashlib
+import logging
 import json
 import os
 import re
@@ -745,13 +746,22 @@ def api_comparables_rationale(ticker):
 
     peers = [p.upper() for p in (request.get_json(silent=True) or {}).get("peers", []) if p]
 
-    try:
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            valuation_future = pool.submit(generate_valuation_rationale, ticker, peers)
-            sentiment_future = pool.submit(generate_sentiment_rationale, ticker, peers, db)
-            result = {"valuation": valuation_future.result(), "sentiment": sentiment_future.result()}
-    except Exception as exc:
-        return jsonify({"error": str(exc)}), 502
+    # The two halves are independent: if one fails, still return the other
+    # (with the reason) instead of failing the whole panel.
+    result = {"valuation": None, "sentiment": None, "errors": {}}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = {
+            "valuation": pool.submit(generate_valuation_rationale, ticker, peers),
+            "sentiment": pool.submit(generate_sentiment_rationale, ticker, peers, db),
+        }
+        for key, fut in futures.items():
+            try:
+                result[key] = fut.result()
+            except Exception as exc:
+                logging.getLogger(__name__).warning("comparables rationale (%s) failed for %s: %s", key, ticker, exc)
+                result["errors"][key] = str(exc)
+    if result["valuation"] is None and result["sentiment"] is None:
+        return jsonify({"error": "; ".join(result["errors"].values()) or "rationale unavailable"}), 502
     return jsonify(result)
 
 

@@ -6,7 +6,13 @@ async function request(name, path, options = undefined) {
   if (res.status === 401 && !path.startsWith('/api/auth/')) {
     window.dispatchEvent(new Event('auth:unauthorized'))
   }
-  if (!res.ok) throw new Error(`${name} failed: ${res.status}`)
+  if (!res.ok) {
+    // Surface the server's own reason ("Alpha Vantage daily limit reached…")
+    // instead of a bare status code.
+    let reason = null
+    try { reason = (await res.json())?.error } catch { /* not JSON */ }
+    throw new Error(typeof reason === 'string' && reason ? reason : `${name} failed: ${res.status}`)
+  }
   return res.json()
 }
 
